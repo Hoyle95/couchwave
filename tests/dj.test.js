@@ -2,7 +2,7 @@
 const { test, describe, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs'), path = require('path');
-const { testServers, song, yt, waitFor, sleep, secs } = require('./helpers');
+const { testServers, song, yt, waitFor, sleep, secs, AT_ONCE } = require('./helpers');
 
 const servers = testServers({ after });
 const start = (initial = { here: {} }) => servers({ initial: { ...initial, history: (initial.history || []).map(h => ({ duration: 200, ...h })) } });
@@ -16,7 +16,7 @@ async function aliceSong(s, id) {
   await waitFor(async () => (await s.state()).history?.some(h => h.url.endsWith(id)), 12000, 'Alice\'s song to play');
 }
 
-describe('the DJ', { concurrency: true }, () => {
+describe('the DJ', { concurrency: AT_ONCE }, () => {
   test('off by default; !dj on / !dj off / !dj answer in chat, are logged, aren\'t posted themselves, and on/off is remembered', async () => {
     const s = await start({ here: {}, history: [{ url: yt('alic_000001'), title: 'Song alic_000001', by: 'Alice', t: Date.now() }] });
     await sleep(CHECKS);

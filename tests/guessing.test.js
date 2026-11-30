@@ -2,7 +2,7 @@
 const { test, describe, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs'), os = require('os'), http = require('http');
-const { testServers, PASSWORD, ownPassword, sleep } = require('./helpers');
+const { testServers, PASSWORD, ownPassword, sleep, AT_ONCE } = require('./helpers');
 
 const start = testServers({ after });
 const HOME_IP = Object.values(os.networkInterfaces()).flat()
@@ -15,7 +15,7 @@ async function lockedAfter20(s, headersFor) {
   return (await wrongRoom(s, headersFor(20))).status === 429;
 }
 
-describe('wrong passwords', { concurrency: true }, () => {
+describe('wrong passwords', { concurrency: AT_ONCE }, () => {
   test('20 wrong passwords (room or own, even sent all at once): that visitor waits, even with the right ones; others don\'t', async () => {
     const s = await start();
     await join(s, right('Alice'));

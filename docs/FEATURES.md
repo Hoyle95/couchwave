@@ -13,8 +13,8 @@
   (the best match of YouTube's top results goes in). People take turns, so one person's big playlist
   doesn't keep everyone else waiting. A playlist link asks whether to add the whole playlist (up to 100
   songs) or just the one song. A song already queued or playing can't go in twice, and livestreams can't
-  go in at all. The queue holds up to 500 songs, and YouTube is read for at most 3 searches or playlists
-  at a time (the rest wait their turn).
+  be played (a playlist's livestreams and premieres are left out). The queue holds up to 500 songs, and
+  YouTube is read for at most 3 searches or playlists at a time (the rest wait their turn).
 - **What's coming up**: each song in the queue shows its picture, its length and roughly when it should
   start, and the queue's header says how long the whole queue is and when it should end (if nothing is
   skipped; not while paused). A song's length shows as soon as YouTube says it: straight away for searches,
@@ -91,14 +91,17 @@
   to share.
 - **Locked down**: browsers only run Couchwave's own scripts (so even a bug letting code into a chat message
   couldn't run it), other sites can't show it inside theirs or act as someone who's logged in, and YouTube
-  isn't told your room's address. Over `https://`, browsers are told to always use it; if friends reach it
-  over plain http from the internet, the log warns you. Wrong passwords and new nicknames are limited.
+  isn't told your room's address. (Each browser does fetch the songs' pictures straight from YouTube, and
+  GIFs from KLIPY, so those see its IP address and which ones it asked for.) Over `https://`, browsers are
+  told to always use it; if friends reach it over plain http from the internet, the log warns you. Wrong
+  passwords and new nicknames are limited.
   yt-dlp is only allowed to read YouTube, so a link that only looks like YouTube can't send it anywhere
   else. On Linux and Mac, only the user running Couchwave can read `config.json` and `data/`.
 
 ## Server commands
 
 Run these in the Couchwave folder. They work while Couchwave is running (it notices straight away) or not.
+Run them as the same user Couchwave runs as: on Linux, without `sudo`.
 
 | Command | What it does |
 |---|---|
@@ -106,7 +109,7 @@ Run these in the Couchwave folder. They work while Couchwave is running (it noti
 | `node server.js --stop` | Saves everything and stops Couchwave, and on Windows keeps `start.cmd` (or the startup task) from starting it again; `stop.cmd` does the same with a double-click. For the Linux service, use `sudo systemctl stop couchwave`. |
 | `node server.js --logout-everyone` | Everyone has to log in again. Accounts and passwords are kept. |
 | `node server.js --set-password <name>` | For a forgotten password: asks for the new one (4+ characters, hidden as you type, and kept out of your command history). Logs them out everywhere; send them the new one. You can also put the password after the name. |
-| `node server.js --delete-account <name>` | Deletes an account and logs it out. Whoever takes the nickname next starts fresh. |
+| `node server.js --delete-account <name>` | Deletes an account and logs it out. Whoever takes the nickname next starts fresh: songs the old one queued stay, as added by "someone". |
 | `node server.js --remove-song <song>` | Takes a song out of the queue straight away, with no vote (and no Undo): give its number in the queue, its YouTube link, or part of its name. It shows the song and asks before removing it. On its own, it lists the queue with the numbers. |
 | `node server.js --clear <what>` | Clears the `chat`, the `activity` log or the played `history` (one or more, like `--clear chat activity`), or `all` of them, for everyone, straight away. It asks first, since it can't be undone, and Activity notes that it was cleared. On its own, it says how much there is of each. |
 | `node server.js --status` | How Couchwave is doing: whether it's running, who's online, what's playing, the queue, the DJ, the free disk space, the versions of yt-dlp, ffmpeg and Node.js, and whether there's a newer Couchwave. |
@@ -185,7 +188,7 @@ The page's security policy blocks inline scripts, including `onclick="…"`: giv
 The page's scripts share one scope and load in order (`core.js` first, `app.js` last, which starts the page):
 while loading, a script can only use what earlier ones made.
 
-After changing the code, run `node --test` (about 30 seconds). Each test gets its own throwaway Couchwave
+After changing the code, run `node --test` (about 40 seconds). Each test gets its own throwaway Couchwave
 (temporary folder, password and port) with stand-ins for yt-dlp, ffmpeg and ffprobe, so it needs no internet
 and never touches your real server or data, even while it runs. The page is tested in a headless Chrome or
 Edge (`tests/page-browser.test.js`), found by itself (or set `COUCHWAVE_BROWSER`); without one, those tests are

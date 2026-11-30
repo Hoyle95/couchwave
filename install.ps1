@@ -77,15 +77,14 @@ if (Has node) {
 $needed = @()
 if (-not $nodeOk) { $needed += 'OpenJS.NodeJS.LTS' }
 if (-not (Has yt-dlp)) { $needed += 'yt-dlp.yt-dlp' }
-elseif (-not (Has ffmpeg)) { $needed += 'Gyan.FFmpeg' }
-if ($needed.Count) {
+function Install-Tool($id) {
   if (-not (Has winget)) { throw "winget isn't on this PC. Install 'App Installer' from the Microsoft Store, then run this again." }
-  foreach ($id in $needed) {
-    Write-Host "  installing $id"
-    winget install --exact --id $id --silent --accept-source-agreements --accept-package-agreements --disable-interactivity | Out-Null
-  }
+  Write-Host "  installing $id"
+  winget install --exact --id $id --silent --accept-source-agreements --accept-package-agreements --disable-interactivity | Out-Null
   Refresh-Path
 }
+foreach ($id in $needed) { Install-Tool $id }
+if (-not (Has ffmpeg)) { Install-Tool 'Gyan.FFmpeg' }
 foreach ($tool in 'node', 'yt-dlp', 'ffmpeg') {
   if (-not (Has $tool)) { throw "$tool still can't be found after installing it. Restart the PC, then run this again." }
 }

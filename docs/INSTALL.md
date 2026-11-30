@@ -83,9 +83,10 @@ delete the folder. On Linux, run `sudo systemctl disable --now couchwave`,
    ```powershell
    winget install OpenJS.NodeJS.LTS
    winget install yt-dlp.yt-dlp
+   winget install Gyan.FFmpeg
    ```
 
-   (The yt-dlp package brings ffmpeg with it.) Close and reopen PowerShell afterwards.
+   Close and reopen PowerShell afterwards.
 
 2. Get Couchwave: on the [Releases page](https://github.com/Hoyle95/couchwave/releases), download
    **couchwave-…zip** under **Assets** of the newest release (not "Source code"). The zip has no folder of
@@ -425,6 +426,8 @@ It asks first (saying how many people are listening, since it restarts Couchwave
    again),
 5. and if the new version doesn't come up, puts the old one back.
 
+If it's cut short (like by a power cut), run it again (after 15 minutes, if it says another update is running).
+
 It doesn't run in a copy of the git repository (use `git`, below) or in Docker (pull the new image).
 `--update --yes` skips the question, for scripts. It never updates by itself. On v0.3.0 or older, which don't
 have it yet, update once with the one-line install or by hand (below).
@@ -493,6 +496,12 @@ them to `config.json` (see [Settings](#settings)).
 - **Activity says "can't find yt-dlp" (or ffmpeg, or ffprobe)**: it isn't installed, or Couchwave can't see
   it. Install it as in the steps for [Windows](#windows) (then close and reopen PowerShell, or restart the PC)
   or [Linux](#linux-debian-ubuntu-raspberry-pi-os), and restart Couchwave.
+- **The Windows install says "ffmpeg still can't be found"**: an older copy of the installer, from before
+  winget's yt-dlp package stopped bringing ffmpeg along (November 2026). Run the
+  [one-line install](#one-line-install) again, or run `winget install Gyan.FFmpeg` first.
+- **A command says Couchwave "didn't answer within 10 seconds"**, or the log says "ignoring a command": it was
+  run as another user (like with `sudo`) or from another folder. Run it in the Couchwave folder, as the user
+  Couchwave runs as, who should own everything in `data/`.
 - **Songs show "Disk full"**: the disk Couchwave is on has less than 2 GB free, so downloads have paused.
   Free up some space and they carry on by themselves within a minute.
 - **A song shows "Download stalled"**: its download stopped getting anywhere for 5 minutes, so Couchwave

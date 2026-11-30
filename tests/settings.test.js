@@ -2,12 +2,12 @@
 const { test, describe, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs'), path = require('path');
-const { testServers, song, yt, waitFor, sleep, PASSWORD, testEnv, appCopy, run, freePort } = require('./helpers');
+const { testServers, song, yt, waitFor, sleep, PASSWORD, testEnv, appCopy, run, freePort, AT_ONCE } = require('./helpers');
 
 const start = testServers({ after });
 const join = (s, body, headers) => s.req('POST', '/login', { body, cookie: '', headers });
 
-describe('settings', { concurrency: true }, () => {
+describe('settings', { concurrency: AT_ONCE }, () => {
 test('the first start: config.json is made (a random room password, every setting at its default), and a welcome says where to open it and the password, once', async () => {
   const copy = appCopy(), log = path.join(copy.dir, 'data', 'server.log');
   const startIt = () => require('child_process').spawn(process.execPath, ['-r', path.join(__dirname, 'fakes', 'any-port.js'), 'server.js'],
@@ -56,14 +56,14 @@ test('config.json and the data folder: only whoever runs Couchwave can read them
 
 test('settings that don\'t make sense fall back to their defaults, and the log says so', async () => {
   const s = await start({
-    config: { votePercent: 'lots', maxVideoHours: -2, downloadAhead: 2.5, downloadsAtOnce: 'lots', trustProxy: 'yes' },
+    config: { votePercent: 'lots', maxVideoHours: -2, downloadAhead: 2.5, downloadsAtOnce: true, trustProxy: 'yes' },
     initial: { current: song(1, 'Song A', 'Zed', { duration: 100000 }) },
   });
   for (const line of [
     /votePercent should be a number from 1 to 100, not "lots"; using 60/,
     /maxVideoHours should be a number of hours above 0 \(like 3, or 1\.5\), not -2; using 3/,
     /downloadAhead should be a whole number of songs, 1 or more, not 2\.5; using 20/,
-    /downloadsAtOnce should be a whole number, 1 or more, not "lots"; using 3/,
+    /downloadsAtOnce should be a whole number, 1 or more, not true; using 3/,
     /trustProxy should be true, false, or a list of addresses like .*, not "yes"; using true/,
   ]) await s.logHas(line);
   for (const n of ['Alice', 'Bob', 'Cara']) await s.state(n);

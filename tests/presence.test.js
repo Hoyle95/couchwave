@@ -3,7 +3,7 @@ const { test, describe, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const http = require('http');
-const { testServers, song, waitFor, sleep, secs, TIME } = require('./helpers');
+const { testServers, song, waitFor, sleep, secs, TIME, AT_ONCE } = require('./helpers');
 
 async function openEvents(s, as, cookie) {
   cookie = cookie || await s.cookie(as);
@@ -23,7 +23,7 @@ const start = () => servers({ initial: { here: {} } });
 const comings = async s => (await s.log()).filter(l => /joined|left/.test(l)).sort();
 const saved = (s, ...names) => waitFor(() => { try { const h = JSON.parse(fs.readFileSync(s.statePath, 'utf8')).here || {}; return names.every(n => n in h); } catch { return false; } }, 3000, 'who\'s here to be saved');
 
-describe('joined / left', { concurrency: true }, () => {
+describe('joined / left', { concurrency: AT_ONCE }, () => {
   test('opening the page: "joined" and in the online list; reloading, or closing one of two tabs, isn\'t leaving', async () => {
     const s = await start();
     const stop = await s.keepOnline('Alice', 'Bob');

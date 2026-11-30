@@ -28,7 +28,7 @@ if (args.includes('--flat-playlist')) {
   process.on('exit', () => fs.rmSync(mine, { force: true }));
   const max = Number(args[args.indexOf('--playlist-end') + 1]) || Infinity;
   let rows = 0;
-  const row = (id, duration, title, playlist = 'NA') => { if (rows++ < max) console.log(text([id, duration, id.startsWith('noch') ? '' : `Channel ${id}`, title, playlist].join('\t'))); };
+  const row = (id, duration, title, playlist = 'NA', live = 'NA') => { if (rows++ < max) console.log(text([id, duration, id.startsWith('noch') ? '' : `Channel ${id}`, live, title, playlist].join('\t'))); };
   const q = target.replace(/^ytsearch\d*:/, '');
   setTimeout(() => {
     const mix = /[?&]list=RD([\w-]{11})/.exec(target);
@@ -52,6 +52,13 @@ if (args.includes('--flat-playlist')) {
       row(id('g'), '1500', `Fifth Band - Too Long ${seed}`);
     } else if (/[?&]list=PLbig/.test(target)) {
       for (let i = 1; i <= 150; i++) row(`bigp_${String(i).padStart(6, '0')}`, '200', `Big song ${i}`, 'Big Playlist');
+    } else if (/[?&]list=PLlive/.test(target)) {
+      row('plive_00001', '100', 'Playlist song 1', 'Live Playlist');
+      row('plive_00002', 'NA', 'Live right now', 'Live Playlist', 'is_live');
+      row('plive_00003', 'NA', 'A premiere tomorrow', 'Live Playlist', 'is_upcoming');
+      row('plive_00004', '130', 'A stream from last week', 'Live Playlist', 'was_live');
+      row('plive_00005', 'NA', 'No length given', 'Live Playlist');
+      row('plive_00006', '14400', 'Playlist song 6 (4 hours)', 'Live Playlist');
     } else if (!target.startsWith('ytsearch')) {
       row('plist_00001', '100', 'Playlist song 1', 'Test Playlist');
       row('plist_00002', '110', '[Private video]', 'Test Playlist');
@@ -90,6 +97,7 @@ if (args.includes('--flat-playlist')) {
     if (id.startsWith('fail_memb')) { console.error(`ERROR: [youtube] ${id}: Join this channel to get access to members-only content like this video, and other exclusive perks.`); process.exit(1); }
     if (fs.existsSync('youtube-pushes-back')) {
       console.error(fs.readFileSync('youtube-pushes-back', 'utf8') === 'rate' ? 'ERROR: unable to download video data: HTTP Error 429: Too Many Requests'
+        : fs.readFileSync('youtube-pushes-back', 'utf8') === 'session' ? `ERROR: [youtube] ${id}: Video unavailable. This content isn't available, try again later. Your account has been rate-limited by YouTube for up to an hour.`
         : `ERROR: [youtube] ${id}: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication.`);
       process.exit(1);
     }

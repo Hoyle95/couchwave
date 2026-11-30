@@ -2,7 +2,7 @@
 const { test, describe, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
-const { testServers, waitFor, PASSWORD, ownPassword, APP_FILES, ROOT, run } = require('./helpers');
+const { testServers, yt, waitFor, PASSWORD, ownPassword, APP_FILES, ROOT, run, AT_ONCE } = require('./helpers');
 
 const start = testServers({ after });
 const join = (s, body, headers) => s.req('POST', '/login', { body, cookie: '', headers });
@@ -21,7 +21,7 @@ function loginMadeAt(s, name, t, id = 'test-login') {
   return [Buffer.from(name).toString('base64url'), id, made, sign(s, name, `\n${id}\n${made}`)].join('.');
 }
 
-describe('logging in', { concurrency: true }, () => {
+describe('logging in', { concurrency: AT_ONCE }, () => {
 test('without the login cookie, nothing works', async () => {
   const s = await start();
   for (const [method, url] of [['GET', '/state'], ['POST', '/chat'], ['POST', '/skip'], ['GET', '/video/1'], ['GET', '/events']]) {
@@ -185,6 +185,10 @@ test('--delete-account (with Couchwave on or off): logged out at once, and whoev
   const bobsOld = await s.cookie('Bob');
   await s.post('/face', { face: '🐸' }, { as: 'Bob' });
   await s.post('/chat', { text: 'old message' }, { as: 'Bob' });
+  for (const id of ['okay_00000a', 'okay_00000b']) await s.post('/add', { url: yt(id) }, { as: 'Bob' });
+  const removed = (await s.state('Bob')).queue.find(q => q.url === yt('okay_00000b'));
+  assert.ok(removed, 'queued');
+  await s.post('/remove', { id: removed.id }, { as: 'Bob' });
   let r = await admin(s, '--delete-account', 'bob');
   assert.equal(r.status, 0);
   assert.match(r.stdout, /"Bob" is deleted/);
@@ -194,6 +198,9 @@ test('--delete-account (with Couchwave on or off): logged out at once, and whoev
   const st = await s.state('Cara');
   assert.equal(st.faces.Bob, undefined, 'the new Bob doesn\'t get the old one\'s picture');
   assert.equal(st.chat.at(-1).text, 'old message', 'chat history stays');
+  assert.deepEqual([st.current, ...st.queue].filter(Boolean).map(q => [q.url, q.by]), [[yt('okay_00000a'), 'someone']], 'the old Bob\'s songs stay, but aren\'t the new Bob\'s');
+  await s.post('/undo', { id: removed.id }, { as: 'Cara' });
+  assert.ok(!st.log.some(e => e.undo), 'and neither are the old Bob\'s removals to undo');
   r = await admin(s, '--delete-account', 'nobody');
   assert.equal(r.status, 1);
   assert.match(r.stdout, /No account "nobody". Accounts: .*Bob/);

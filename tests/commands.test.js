@@ -3,13 +3,13 @@ const { test, describe, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs'), path = require('path');
 const { spawn, spawnSync } = require('child_process');
-const { testServers, song, yt, waitFor, sleep, PASSWORD, appCopy, run, freePort, testEnv } = require('./helpers');
+const { testServers, song, yt, waitFor, sleep, PASSWORD, appCopy, run, freePort, testEnv, AT_ONCE } = require('./helpers');
 
 const start = testServers({ after });
 const playing = { current: song(1, 'Playing now', 'Zed', { duration: 100000 }) };
 const saved = (s, text) => waitFor(() => fs.readFileSync(s.statePath, 'utf8').includes(text), 3000, `"${text}" to be saved`);
 
-describe('commands', { concurrency: true }, () => {
+describe('commands', { concurrency: AT_ONCE }, () => {
 test('--status: whether it\'s running, who\'s online, what\'s playing, the queue, the DJ, disk space, the tools and the newest release', async () => {
   const s = await start({ initial: { current: song(1, 'Playing now', 'Zed', { duration: 100000, channel: 'Zed Music' }), queue: [song(2, 'Next up', 'Bob')] } });
   const leave = await s.keepOnline('Alice');
@@ -96,6 +96,28 @@ test('--remove-song: by queue number, link or part of the name, straight away an
   await s.start();
   assert.deepEqual((await s.state()).queue, []);
   assert.ok((await s.log()).some(l => /^server: removed ".*rmsd_000004.*" \(whoever runs Couchwave did\)$/.test(l)), 'Activity says so');
+});
+
+test('a command that goes wrong says so in plain words; one the server can\'t take in is ignored, and it keeps running', async () => {
+  const s = await start({ initial: playing, nodeArgs: ['--require', path.join(__dirname, 'fakes', 'stuck-request.js')] });
+  await s.post('/chat', { text: 'still here' });
+  const requests = path.join(s.dir, 'data', 'requests');
+  fs.mkdirSync(requests, { recursive: true });
+  fs.writeFileSync(path.join(requests, 'odd.json'), 'null');
+  fs.writeFileSync(path.join(requests, 'stuck.json'), JSON.stringify({ clear: ['chat'] }));
+  await s.logHas(/ignoring a command: can't delete .*stuck\.json \(EACCES\)\. Run commands as the user Couchwave runs as/);
+  await sleep(1000);
+  assert.ok((await s.state()).chat.some(m => m.text === 'still here'), 'not done, over and over');
+  assert.equal(s.logText().match(/ignoring a command/g).length, 1, 'said once');
+  assert.equal((await s.command('--status')).status, 0, 'other commands still work');
+  const key = path.join(s.dir, 'data', 'login-key');
+  await s.stop();
+  fs.rmSync(key);
+  fs.mkdirSync(key);
+  const r = await s.command('--logout-everyone');
+  assert.equal(r.status, 1);
+  assert.match(r.stdout, /^That didn't work \(.+\)\. Nothing was changed\.\s*$/);
+  assert.equal(r.stderr, '', 'no stack trace');
 });
 
 test('--stop: saves everything and stops; under systemd it says to use systemctl instead; with nothing running it says so', async () => {

@@ -4,7 +4,34 @@ Changes to Couchwave, newest first. "Unreleased" is what's been added since the 
 
 ## Unreleased
 
-Nothing yet.
+### Changed
+
+- **Livestreams and premieres in a playlist are left out** when it's added (Activity says how many), instead
+  of failing in the queue one by one.
+- **A deleted nickname really starts fresh**: whoever takes it next no longer owns the old person's queued
+  songs, votes, likes and undos. The songs stay in the queue, as added by "someone".
+- Text that's far too long to add is refused with "That's too long", instead of looking like the server
+  couldn't be reached.
+
+### Fixed
+
+- **A link or song name with a hidden control character in it could stop Couchwave and keep it from starting
+  again.** Those characters are now taken out, and a Couchwave already stuck on one starts again once updated.
+  A tool that can't be started any other way (like when the computer is out of memory) no longer stops
+  Couchwave either: the song just fails, and is tried again.
+- **The Windows one-line install stopped with "ffmpeg still can't be found"** on PCs without ffmpeg, since
+  winget's yt-dlp package stopped bringing it along (23 November 2026). The installer now installs ffmpeg
+  itself. Installing step by step? Also run `winget install Gyan.FFmpeg`.
+- **YouTube's "try again later" limit was taken for "Unavailable"**, so those songs failed for good. It now
+  counts as a rate limit: downloads pause, then try again.
+- **Some nicknames (like "toString") jumped the queue**: their songs went in ahead of everyone's. They now take
+  turns like anyone's.
+- **A command run as another user (like with sudo) could stop Couchwave over and over**, when it couldn't
+  delete the command's file. It's now ignored, and the log says why.
+- Deleting `data/downloads` while Couchwave runs no longer stops it: the folder is made again.
+- Links with capitals in the address (like `Https://YouTube.com/…`) work.
+- Commands that go wrong (like when a file can't be written) say so in plain words, instead of showing code.
+- `true` as a setting that should be a number (like `"port": true`) is refused, instead of counting as 1.
 
 ## v0.5.1 beta (2026-11-27)
 

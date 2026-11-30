@@ -2,7 +2,7 @@
 const { test, describe, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs'), os = require('os'), path = require('path'), http = require('http');
-const { testServers, song, yt, waitFor, sleep, ROOT } = require('./helpers');
+const { testServers, song, yt, waitFor, sleep, ROOT, AT_ONCE } = require('./helpers');
 
 const start = testServers({ after });
 const playing = { current: song(1, 'Playing now', 'Zed', { duration: 100000 }) };
@@ -10,7 +10,7 @@ const inQueue = async (s, pred) => (await s.state()).queue.find(pred);
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const fileHas = (file, re) => { try { return re.test(fs.readFileSync(file, 'utf8')); } catch { return false; } };
 
-describe('upkeep', { concurrency: true }, () => {
+describe('upkeep', { concurrency: AT_ONCE }, () => {
 test('a download that stops getting anywhere is stopped after 5 minutes and tried again later, so the queue keeps moving', async () => {
   const s = await start({ env: { COUCHWAVE_TIME_SCALE: '0.01' }, config: { downloadsAtOnce: 1 }, initial: playing });
   await s.post('/add', { url: yt('stall_00001') });
@@ -118,6 +118,15 @@ test('leftover downloads are cleared away; the files of songs still queued or pl
   await waitFor(() => !['77-1700000000000.mp4', '77-1700000000000.m4a', 'stray.mp4.part'].some(f => fs.existsSync(path.join(dl, f))), 3000, 'the leftovers to go');
   const saved = JSON.parse(fs.readFileSync(s.statePath, 'utf8'));
   for (const q of [saved.current, ...saved.queue]) assert.ok(fs.existsSync(path.join(dl, path.basename(q.file))), `${q.title}: kept`);
+});
+
+test('the downloads folder deleted while Couchwave runs: it\'s made again, and songs carry on', async () => {
+  const s = await start({ env: { COUCHWAVE_TIME_SCALE: '0.01' }, initial: { current: song(1, 'Playing now', 'Zed', { duration: 100000, file: undefined }) } });
+  const dl = path.join(s.dir, 'data', 'downloads');
+  fs.rmSync(dl, { recursive: true, force: true });
+  await waitFor(() => fs.existsSync(dl), 5000, 'the folder to come back');
+  await s.post('/add', { url: yt('okay_00000c') });
+  await waitFor(() => inQueue(s, q => q.url === yt('okay_00000c') && q.status === 'ready'), 5000, 'the song');
 });
 
 test('keeps yt-dlp up to date (a minute after starting, then daily): Activity says when it updated, or once that it can\'t update itself', async () => {

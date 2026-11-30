@@ -2,11 +2,11 @@
 const { test, describe, after } = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('http');
-const { testServers, waitFor, sleep, secs } = require('./helpers');
+const { testServers, waitFor, sleep, secs, AT_ONCE } = require('./helpers');
 
 const start = testServers({ after });
 
-describe('chat', { concurrency: true }, () => {
+describe('chat', { concurrency: AT_ONCE }, () => {
 test('messages: kept as typed (the page escapes them), trimmed, capped, empty ones ignored, saved', async () => {
   const s = await start();
   await s.post('/chat', { text: '  hey <b>all</b>  ' }, { as: 'Bob' });
