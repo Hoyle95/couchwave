@@ -21,6 +21,17 @@ test('a download that stops getting anywhere is stopped after 5 minutes and trie
   await s.logHas(/downloading .*stall_00001 stalled \(nothing new for 5 minutes\): stopped/);
 });
 
+test('a download that\'s stopped takes what it started (like ffmpeg, joining the picture and sound) with it', async () => {
+  const s = await start({ initial: playing });
+  await s.post('/add', { url: yt('merge_00001') });
+  const file = path.join(s.dir, 'merging-pid');
+  const pid = await waitFor(() => { try { return Number(fs.readFileSync(file, 'utf8')); } catch { return 0; } }, 5000, 'it to start joining');
+  const going = () => { try { process.kill(pid, 0); return true; } catch { return false; } };
+  assert.equal(going(), true);
+  await s.post('/remove', { id: (await inQueue(s, () => true)).id });
+  await waitFor(() => !going(), 5000, 'it to be stopped too');
+});
+
 test('ffmpeg getting stuck is stopped (after 30 minutes), and the song still plays, without its audio-only copy', async () => {
   const s = await start({ env: { COUCHWAVE_TOOL_MINUTES: '0.02', COUCHWAVE_FAKE_HANG: 'ffmpeg' }, initial: playing, expectProblems: /ffmpeg was still going/ });
   await s.post('/add', { url: yt('okay_000006') });
@@ -127,6 +138,14 @@ test('the downloads folder deleted while Couchwave runs: it\'s made again, and s
   await waitFor(() => fs.existsSync(dl), 5000, 'the folder to come back');
   await s.post('/add', { url: yt('okay_00000c') });
   await waitFor(() => inQueue(s, q => q.url === yt('okay_00000c') && q.status === 'ready'), 5000, 'the song');
+});
+
+test('yt-dlp isn\'t updated while it\'s in use: it waits 5 minutes and looks again', async () => {
+  const s = await start({ env: { COUCHWAVE_TIME_SCALE: '0.02' }, initial: { ...playing, queue: [song(2, 'Searching', 'Cara', { url: null, status: 'searching', query: 'slow one', file: undefined })] } });
+  const checked = () => fs.existsSync(path.join(s.dir, 'update-checks.log'));
+  await waitFor(async () => (await s.state()).queue.every(q => q.status !== 'searching'), 5000, 'the search');
+  assert.equal(checked(), false, 'not while it was reading YouTube');
+  await waitFor(checked, 10000, 'it to look again');
 });
 
 test('keeps yt-dlp up to date (a minute after starting, then daily): Activity says when it updated, or once that it can\'t update itself', async () => {

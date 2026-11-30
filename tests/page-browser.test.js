@@ -92,6 +92,16 @@ describe('the page in a browser', { skip: missing || false, concurrency: AT_ONCE
     noErrors(alice, bob);
   });
 
+  test('chatting too fast: a countdown, and every message that was refused is back in the box after it, along with what was being typed', async () => {
+    const s = await start(), page = await open(s, 'Alice');
+    await page.eval("{ const real = fetch; window.refused = 0; window.fetch = (url, o) => (url === '/chat' ? new Promise(r => setTimeout(() => { refused++; r(new Response('', { status: 429, headers: { 'Retry-After': '5' } })); }, 200 + 300 * JSON.parse(o.body).text.length)) : real(url, o)); }");
+    await page.eval("{ const t = document.getElementById('chatText'); for (const text of ['1', '22']) { t.value = text; document.getElementById('chatForm').requestSubmit(); } t.value = 'typing'; }");
+    await page.waitFor("(t => refused === 2 && t.disabled && t.value === '' && /^Chat again in [1-5]s$/.test(t.placeholder))(document.getElementById('chatText'))", 5000, 'the countdown, with nothing hiding it');
+    await page.waitFor("!document.getElementById('chatText').disabled", 10000, 'the end of it');
+    assert.deepEqual((await page.eval("document.getElementById('chatText').value")).split(' ').sort(), ['1', '22', 'typing']);
+    noErrors(page);
+  });
+
   test('the queue: each song\'s picture, its length, and roughly when it starts; the whole queue\'s length and when it ends; every title says "by" its channel, when it\'s known', async () => {
     const t = Date.now();
     const s = await start({ env: { COUCHWAVE_FAKE_FREE_DISK: '0' }, initial: {

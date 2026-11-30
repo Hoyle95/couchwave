@@ -32,6 +32,16 @@ Changes to Couchwave, newest first. "Unreleased" is what's been added since the 
 - Links with capitals in the address (like `Https://YouTube.com/…`) work.
 - Commands that go wrong (like when a file can't be written) say so in plain words, instead of showing code.
 - `true` as a setting that should be a number (like `"port": true`) is refused, instead of counting as 1.
+- **Starting with a queue from an old version could keep a slow computer busy for minutes**: it measured the
+  loudness of every downloaded song at once. It now does two at a time, in the order they'll play.
+- On Linux and Mac, stopping a download also stops the ffmpeg it started, which could keep running.
+- **Messages sent too fast could get lost**: if several were refused at once, or you were already typing the
+  next one, only one came back (and it could hide the countdown). They all come back now.
+- `--set-password`: arrow keys and the like no longer end up in the hidden password.
+- yt-dlp no longer updates itself in the middle of a search or of reading a playlist.
+- `--clear` no longer undoes what happened if Couchwave ran and stopped while it waited for your answer.
+- `--update` waits longer (5 seconds) for a file another program is holding, like an antivirus.
+- The one-line installs say so when `COUCHWAVE_PORT` isn't a port number, before changing anything.
 
 ## v0.5.1 beta (2026-11-27)
 
