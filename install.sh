@@ -20,6 +20,11 @@ is_couchwave() { curl -fs "http://localhost:$1/manifest.json" 2>/dev/null | node
 
 command -v apt-get >/dev/null || die "This installer is for Debian, Ubuntu and Raspberry Pi OS. On other systems, follow docs/INSTALL.md."
 
+if [ -n "${COUCHWAVE_PORT:-}" ] && [ ! -f "$DIR/config.json" ]; then
+  [[ "$COUCHWAVE_PORT" =~ ^[0-9]{1,5}$ ]] && [ "$((10#$COUCHWAVE_PORT))" -ge 1 ] && [ "$((10#$COUCHWAVE_PORT))" -le 65535 ] ||
+    die "COUCHWAVE_PORT should be a number from 1 to 65535, not '$COUCHWAVE_PORT'. Nothing was changed."
+fi
+
 # ---------- One question, for a new install only (no answer, like with no terminal, means no) ----------
 COUNT_ME=false
 case "${COUCHWAVE_COUNT_ME:-}" in

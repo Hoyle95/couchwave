@@ -230,10 +230,10 @@ test('--set-password: for a forgotten password. Old logins and password stop wor
   assert.equal(back.status, 204, 'the new one does');
   assert.equal((await s.state('Alice')).faces.Bob, '🐸', 'picture kept');
   assert.equal((await admin(s, '--set-password', 'nobody', 'whatever')).status, 1);
-  const asked = await run(s.dir, ['--set-password', 'Bob'], { input: 'typed-new-pw\n' });
+  const asked = await run(s.dir, ['--set-password', 'Bob'], { input: 'typed-newX\b-p\u001b[D\u001b[3~\u001bOC\u0001w\u001b\n' });
   assert.equal(asked.status, 0, asked.stdout + asked.stderr);
   assert.match(asked.stdout, /^New password for "Bob" \(it won't show as you type\): /, 'without the password, it asks (so it stays out of the command history)');
-  assert.equal((await join(s, { password: PASSWORD, name: 'Bob', own: 'typed-new-pw' })).status, 204, 'the typed one works');
+  assert.equal((await join(s, { password: PASSWORD, name: 'Bob', own: 'typed-new-pw' })).status, 204, 'the typed one works, and arrow keys and the like aren\'t part of it');
   const short = await run(s.dir, ['--set-password', 'Bob'], { input: 'abc\n' });
   assert.equal(short.status, 1);
   assert.match(short.stdout, /too short.*Nothing was changed/);

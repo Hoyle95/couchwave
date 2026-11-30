@@ -83,6 +83,12 @@ if (args.includes('--flat-playlist')) {
   const part = out + '.part';
   try { fs.writeFileSync(part, ''); } catch {}
   if (id.startsWith('stall_')) { fs.writeFileSync(part, Buffer.alloc(1000)); setTimeout(() => process.exit(1), 20000); return; }
+  if (id.startsWith('merge_')) {
+    const merging = require('child_process').spawn(process.execPath, ['-e', 'setTimeout(() => {}, 20000)'], { stdio: 'ignore' });
+    fs.writeFileSync('merging-pid', String(merging.pid));
+    setTimeout(() => process.exit(1), 20000);
+    return;
+  }
   const growing = id.startsWith('slow_') && setInterval(() => { try { fs.appendFileSync(part, Buffer.alloc(1024)); } catch {} }, 100);
   const finish = () => {
     clearInterval(growing);

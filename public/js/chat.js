@@ -51,16 +51,17 @@ async function sendChat(e) {
   const r = await fetch('/chat', { method: 'POST', body: JSON.stringify({ text }) }).catch(() => null);
   if (r && r.ok) await poll();
   pendingChat = pendingChat.filter(m => m !== mine); drawChat();
-  if (!r || !r.ok) { if (!input.value) input.value = text; }
-  if (r && r.status === 429) chatCooldown(+r.headers.get('Retry-After') || 30);
+  if (r && r.status === 429) chatCooldown(+r.headers.get('Retry-After') || 30, text);
+  else if (!r || !r.ok) { if (!input.value) input.value = text; }
 }
 
-let cooldownTimer = null;
-function chatCooldown(seconds) {
+let cooldownTimer = null, heldText = '';
+function chatCooldown(seconds, refused = '') {
   const input = $('chatText'), btn = $('sendBtn'), gifBtn = $('gifBtn'), until = Date.now() + seconds * 1000;
-  const typed = input.value, placeholder = input.placeholder;
-  if (cooldownTimer) return;
+  const placeholder = input.placeholder, joined = (...texts) => texts.filter(Boolean).join(' ');
+  heldText = joined(heldText, refused, input.value);
   input.value = '';
+  if (cooldownTimer) return;
   input.disabled = btn.disabled = gifBtn.disabled = true;
   const tick = () => {
     const left = Math.ceil((until - Date.now()) / 1000);
@@ -68,7 +69,8 @@ function chatCooldown(seconds) {
     clearInterval(cooldownTimer); cooldownTimer = null;
     input.disabled = btn.disabled = gifBtn.disabled = false;
     input.placeholder = placeholder;
-    if (!input.value) input.value = typed;
+    input.value = joined(heldText, input.value);
+    heldText = '';
   };
   tick();
   cooldownTimer = setInterval(tick, 1000);

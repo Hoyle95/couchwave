@@ -145,6 +145,15 @@ test('pacing: songs start at full speed, then go at a steady pace, with no rush 
   assert.ok(after < 28 * MB, `after a stall: ${(after / MB).toFixed(1)} MB in 3 s, not the remaining 39 MB at once (what the computer had already buffered, plus a few seconds' worth)`);
 });
 
+test('even volume: songs from before are measured 2 at a time when it starts, not all at once', async () => {
+  const s = await start({ initial: { current: song(1, 'Playing', 'Alice', { duration: 10000 }), queue: Array.from({ length: 7 }, (_, i) => song(i + 2, 'Saved ' + i)) } });
+  const measured = () => JSON.parse(fs.readFileSync(s.statePath, 'utf8')).queue.filter(q => q.gain).length;
+  await waitFor(() => measured() === 7, 10000, 'all of them to be measured');
+  const already = fs.readFileSync(path.join(s.dir, 'measures.log'), 'utf8').trim().split('\n').map(Number);
+  assert.equal(already.length, 8);
+  assert.ok(Math.max(...already) <= 1, 'at most 2 at once (how many were already going as each started: ' + already + ')');
+});
+
 test('even volume: every song\'s loudness is measured, and loud ones are turned down to match (songs from before too)', async () => {
   const s = await start({ initial: { current: song(1, 'Saved before', 'Alice', { duration: 10000 }) } });
   const loudGain = Math.round(10 ** ((-14 - -8) / 20) * 1000) / 1000;

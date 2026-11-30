@@ -27,7 +27,7 @@ function Port {
     if ($number -and $n -eq [math]::Floor($n) -and $n -ge 1 -and $n -le 65535) { return [int]$n }
     return 3000
   }
-  if ($env:COUCHWAVE_PORT) { return [int]$env:COUCHWAVE_PORT }
+  if ($env:COUCHWAVE_PORT -and -not (Test-Path (Join-Path $Dir 'config.json'))) { return [int]$env:COUCHWAVE_PORT }
   return 3000
 }
 function Free($port) {
@@ -40,6 +40,11 @@ function IsCouchwave($port) {
     if ($body -is [byte[]]) { $body = [Text.Encoding]::UTF8.GetString($body) }
     return ($body | ConvertFrom-Json).name -eq 'Couchwave'
   } catch { return $false }
+}
+
+if ($env:COUCHWAVE_PORT -and -not (Test-Path (Join-Path $Dir 'config.json')) -and
+  -not ($env:COUCHWAVE_PORT -match '^[0-9]{1,5}$' -and [int]$env:COUCHWAVE_PORT -ge 1 -and [int]$env:COUCHWAVE_PORT -le 65535)) {
+  throw "COUCHWAVE_PORT should be a number from 1 to 65535, not '$env:COUCHWAVE_PORT'. Nothing was changed."
 }
 
 # ---------- One question, for a new install only (no answer, like with no window to ask in, means no) ----------

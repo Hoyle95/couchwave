@@ -135,6 +135,12 @@ test('searches cut short by a restart start again; a "Searching" stand-in that w
   await saved(s, '"trash":[{');
   await s.restart();
   assert.equal((await s.state()).queue[0].status, 'searching', 'still searching after the restart');
+  await s.post('/add', { url: 'slow back' });
+  const back = await inQueue(s, x => /slow back/.test(x.title));
+  await s.post('/remove', { id: back.id });
+  await s.post('/undo', { id: back.id });
+  assert.equal((await inQueue(s, x => x.id === back.id)).status, 'searching', 'undone while it\'s still searching');
+  await waitFor(() => inQueue(s, x => x.id === back.id && found(x, 'slow back')), 6000, 'the undone one to be found');
   await waitFor(() => inQueue(s, x => found(x, 'slow restart')), 6000, 'the search to finish after the restart');
   await waitFor(async () => (await s.log()).includes('Alice: searched for "slow gone" and found "slow gone - top result" by Channel 1slowgone00'), 6000, 'the deleted one\'s search to finish too');
   assert.ok(!(await s.log()).some(l => l.startsWith('Alice: added "slow gone - top result"')), 'not "added": it isn\'t in the queue');
