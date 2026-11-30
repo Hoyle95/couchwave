@@ -3,7 +3,7 @@ const { test, describe, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs'), path = require('path'), http = require('http'), zlib = require('zlib'), crypto = require('crypto');
 const { spawn, spawnSync } = require('child_process');
-const { waitFor, sleep, ROOT, PASSWORD, testEnv, appCopy, run, freePort } = require('./helpers');
+const { waitFor, sleep, ROOT, PASSWORD, testEnv, appCopy, run, freePort, AT_ONCE } = require('./helpers');
 const { readZip, batchSafe } = require('../lib/update');
 
 const versionIn = text => /const VERSION = '([^']+)'/.exec(text)[1];
@@ -73,7 +73,7 @@ async function folder() {
     update: (url, scale = '1') => cli(['--update'], { COUCHWAVE_RELEASES_URL: url, COUCHWAVE_TIME_SCALE: scale }) };
 }
 
-describe('updating', { concurrency: true }, () => {
+describe('updating', { concurrency: AT_ONCE }, () => {
   test('not running: checks the download, tries it out, installs it, and keeps config.json, data/ and the old version', async () => {
     const f = await folder(), config = f.read('config.json');
     const r = await f.update(await github(release(NEW)));

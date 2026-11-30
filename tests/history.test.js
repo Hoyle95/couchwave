@@ -2,12 +2,12 @@
 const { test, describe, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
-const { testServers, song, yt, waitFor } = require('./helpers');
+const { testServers, song, yt, waitFor, AT_ONCE } = require('./helpers');
 
 const servers = testServers({ after });
 const start = initial => servers({ initial });
 
-describe('history', { concurrency: true }, () => {
+describe('history', { concurrency: AT_ONCE }, () => {
 test('each song that plays goes in, newest first: link, title, who asked for it, when, and how long it is', async () => {
   const s = await start({ queue: [song(1, 'First', 'Alice', { duration: 1, url: yt('first000001') }), song(2, 'Second', 'Bob', { duration: 100, url: yt('second00002') })] });
   const before = Date.now();

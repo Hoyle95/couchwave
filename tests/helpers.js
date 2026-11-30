@@ -11,6 +11,7 @@ const secs = n => n * 1000 * TIME;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 const SLOW = process.env.CI ? 3 : 1;
+const AT_ONCE = Math.max(1, Math.min(4, os.availableParallelism() - 1));
 
 async function waitFor(fn, ms = 5000, what = 'condition') {
   ms *= SLOW;
@@ -169,4 +170,4 @@ function testServers({ after }) {
   return async (opts) => { const s = new Server(opts); all.push(s); return s.start(); };
 }
 
-module.exports = { Server, testServers, song, yt, waitFor, sleep, secs, TIME, PASSWORD, ownPassword, ROOT, APP_FILES, TOOL_ENV, testEnv, appCopy, run, freePort };
+module.exports = { Server, testServers, song, yt, waitFor, sleep, secs, TIME, PASSWORD, ownPassword, ROOT, APP_FILES, TOOL_ENV, testEnv, appCopy, run, freePort, AT_ONCE };

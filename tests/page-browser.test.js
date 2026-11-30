@@ -2,7 +2,7 @@
 const { test, describe, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('http');
-const { testServers, song, yt, waitFor, PASSWORD } = require('./helpers');
+const { testServers, song, yt, waitFor, PASSWORD, AT_ONCE } = require('./helpers');
 const { Browser, missing } = require('./browser');
 
 const start = testServers({ after });
@@ -22,7 +22,7 @@ const noErrors = (...ps) => {
   }
 };
 
-describe('the page in a browser', { skip: missing || false, concurrency: true }, () => {
+describe('the page in a browser', { skip: missing || false, concurrency: AT_ONCE }, () => {
   before(async () => { browser = await Browser.launch(); });
   after(async () => { for (const p of pages) await p.close(); if (browser) await browser.close(); });
 

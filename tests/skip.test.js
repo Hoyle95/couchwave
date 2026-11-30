@@ -2,7 +2,7 @@
 const { test, describe, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
-const { testServers, song, waitFor, sleep, secs } = require('./helpers');
+const { testServers, song, waitFor, sleep, secs, AT_ONCE } = require('./helpers');
 
 const servers = testServers({ after });
 async function start(extra = {}, config) {
@@ -16,7 +16,7 @@ async function start(extra = {}, config) {
 const title = async s => (await s.state()).current.title;
 const vote = (s, as, id, v = true) => s.post('/skip', { id, vote: v }, { as });
 
-describe('vote to skip', { concurrency: true }, () => {
+describe('vote to skip', { concurrency: AT_ONCE }, () => {
   test('the count everyone sees, and 2 of 3 skips', async () => {
     const s = await start();
     let st = await s.state();

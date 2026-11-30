@@ -2,11 +2,11 @@
 const { test, describe, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs'), path = require('path'), http = require('http');
-const { testServers, song, waitFor, sleep, secs } = require('./helpers');
+const { testServers, song, waitFor, sleep, secs, AT_ONCE } = require('./helpers');
 
 const start = testServers({ after });
 
-describe('playback', { concurrency: true }, () => {
+describe('playback', { concurrency: AT_ONCE }, () => {
 test('pause, seek and play: for everyone, and in the log; everyone is told who paused (even after a restart)', async () => {
   const t0 = Date.now();
   const s = await start({ initial: { current: song(1, 'Song A', 'Alice', { duration: 300 }), startedAt: t0 - 20000 } });
@@ -126,10 +126,11 @@ async function readWithStall(s, url, { pauseAt, stall, window }) {
 test('pacing: songs start at full speed, then go at a steady pace, with no rush after a stall', async () => {
   const MB = 1024 * 1024, BURST = 20 * MB, RATE = 3 * MB;
   const s = await start({ initial: { current: song(1, 'Song A', 'Alice', { duration: 60, file: 'big.mp4' }) }, files: { 'big.mp4': Buffer.alloc(60 * MB, 1) } });
-  const fastest = async (bytes, good) => {
+  const plain = await start({ initial: { paused: true, current: song(1, 'No length', 'Alice', { duration: 0, file: 'big.mp4' }) }, files: { 'big.mp4': Buffer.alloc(60 * MB, 1) } });
+  const fastest = async (bytes, good, from = s) => {
     let best = Infinity;
     for (let i = 0; i < 3 && !good(best); i++) {
-      const t = Date.now(), r = await s.get('/video/1', { headers: { Range: `bytes=0-${bytes - 1}` } });
+      const t = Date.now(), r = await from.get('/video/1', { headers: { Range: `bytes=0-${bytes - 1}` } });
       assert.equal(r.body.length, bytes);
       best = Math.min(best, (Date.now() - t) / 1000);
     }
@@ -137,8 +138,9 @@ test('pacing: songs start at full speed, then go at a steady pace, with no rush 
   };
   const first = await fastest(2 * MB, t => t < 0.5);
   assert.ok(first < 0.5, `the start of a song comes straight away: ${first}s (fastest of 3)`);
-  const took = await fastest(BURST + 3 * MB, t => t > 0.7 && t < 2.5);
-  assert.ok(took > 0.7 && took < 2.5, `20 MB at full speed + 3 MB at 3 MB/s took ${took.toFixed(1)}s (expected ~1s, fastest of 3)`);
+  const unpaced = await fastest(BURST + 3 * MB, () => false, plain), most = 2.5 + unpaced;
+  const took = await fastest(BURST + 3 * MB, t => t < most);
+  assert.ok(took > 0.7 && took < most, `20 MB at full speed + 3 MB at 3 MB/s took ${took.toFixed(1)}s, and ${unpaced.toFixed(1)}s without pacing (expected ~1s more, fastest of 3)`);
   const after = await readWithStall(s, '/video/1', { pauseAt: BURST + MB, stall: 3000, window: 3000 });
   assert.ok(after < 28 * MB, `after a stall: ${(after / MB).toFixed(1)} MB in 3 s, not the remaining 39 MB at once (what the computer had already buffered, plus a few seconds' worth)`);
 });
