@@ -41,7 +41,7 @@ describe('the page in a browser', { skip: missing || false, concurrency: AT_ONCE
     await page.type('#pw', PASSWORD);
     await page.submit('#joinForm');
     await page.waitFor(`document.getElementById('join').hidden && document.getElementById('me').textContent === 'Alice'`, 5000, 'to be in');
-    assert.match(await page.text('#version'), /^v\d+\.\d+\.\d+/);
+    await page.waitFor(`/^v\\d+\\.\\d+\\.\\d+/.test(document.getElementById('version').textContent)`, 5000, 'the version');
     assert.ok(await page.eval(`document.getElementById('meAvatar').textContent.length > 0`), 'a profile picture');
     assert.equal(await page.visible('#gifBtn'), false);
     assert.deepEqual((await s.state('Bob')).users.sort(), ['Alice', 'Bob'], 'online for everyone');

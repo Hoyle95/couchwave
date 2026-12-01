@@ -190,8 +190,8 @@ The page's security policy blocks inline scripts, including `onclick="…"`: giv
 The page's scripts share one scope and load in order (`core.js` first, `app.js` last, which starts the page):
 while loading, a script can only use what earlier ones made.
 
-After changing the code, run `node --test` (about 45 seconds; on a PC with more than 8 CPU threads, run
-`node --test --test-concurrency=8`, or the browser tests may time out). Each test gets its own throwaway Couchwave
+After changing the code, run `node --test` (about 45 seconds; on a PC with 6 or more CPU threads, run
+`node --test --test-concurrency=4`, or tests may time out). Each test gets its own throwaway Couchwave
 (temporary folder, password and port) with stand-ins for yt-dlp, ffmpeg and ffprobe, so it needs no internet
 and never touches your real server or data, even while it runs. The page is tested in a headless Chrome or
 Edge (`tests/page-browser.test.js`), found by itself (or set `COUCHWAVE_BROWSER`); without one, those tests are
