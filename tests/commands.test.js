@@ -72,7 +72,7 @@ test('--remove-song: by queue number, link or part of the name, straight away an
   const s = await start({ initial: playing });
   for (const [id, by] of [['rmsa_000001', 'Bob'], ['rmsb_000002', 'Cara'], ['rmsc_000003', 'Bob']]) await s.post('/add', { url: yt(id) }, { as: by });
   await waitFor(async () => (await s.state()).queue.filter(q => q.status === 'ready').length === 3, 5000, 'the songs');
-  await saved(s, 'Song rmsc_000003');
+  for (const id of ['rmsa_000001', 'rmsb_000002', 'rmsc_000003']) await saved(s, `Song ${id}`);
   let r = await s.command('--remove-song', 'Song rms');
   assert.equal(r.status, 1);
   assert.match(r.stdout, /3 songs match "Song rms"\. Use its number instead:\n1\. Song rmsa_000001 \(added by Bob\)\n2\. Song rmsb_000002 \(added by Cara\)/);
