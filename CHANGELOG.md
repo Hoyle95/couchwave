@@ -4,6 +4,17 @@ Changes to Couchwave, newest first. "Unreleased" is what's been added since the 
 
 ## Unreleased
 
+Nothing yet.
+
+## v0.5.2 beta (2026-12-01)
+
+A round of fixes: Couchwave can't be stopped by odd links or damaged files any more, votes and "left" work as
+they should after a restart or a closed page, songs with missing files download again, and the Windows install
+gets ffmpeg by itself. **Download `couchwave-v0.5.2-beta.zip`** from the release (not "Source code").
+**Updating?** Double-click `update.cmd` on Windows, or run `node server.js --update` (in Docker, pull the new
+image): settings, data and logins are kept. If it says the new version "didn't start in a trial run", your
+config.json may start with a byte order mark: run the one-line install again instead.
+
 ### Changed
 
 - **Livestreams and premieres in a playlist are left out** when it's added (Activity says how many), instead
