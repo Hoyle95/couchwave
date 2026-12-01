@@ -227,9 +227,12 @@ describe('the page in a browser', { skip: missing || false, concurrency: AT_ONCE
     await page.waitFor(`(b => b && !b.disabled)(document.querySelector('#queue li[data-id="4"] .retry'))`, 5000, 'Retry to come back after its request failed');
     await page.click('#queue .del');
     assert.ok(await page.eval(`document.querySelector('#queue .del').classList.contains('armed')`), 'the first click only arms it');
+    await s.post('/remove', { id: 4, vote: true }, { as: 'Bob' });
+    await page.waitFor(`document.querySelectorAll('#queue li[data-id]').length === 2`, 2500, 'another song to go meanwhile');
+    assert.ok(await page.eval(`document.querySelector('#queue .del').classList.contains('armed')`), 'it stays armed while other songs change');
     await new Promise(r => setTimeout(r, 400));
     await page.click('#queue .del');
-    await page.waitFor(`document.querySelectorAll('#queue li[data-id]').length === 2`, 5000, 'it to go');
+    await page.waitFor(`document.querySelectorAll('#queue li[data-id]').length === 1`, 5000, 'it to go');
     await page.click('#logTab');
     await page.waitFor(`!!document.querySelector('#log .undo')`, 5000, 'the Undo button');
     await new Promise(r => setTimeout(r, 1600));
@@ -238,7 +241,7 @@ describe('the page in a browser', { skip: missing || false, concurrency: AT_ONCE
     await page.click('#log .undo');
     await page.waitFor(`(b => b && !b.disabled && b.textContent === 'Undo')(document.querySelector('#log .undo'))`, 5000, 'Undo to come back after its request failed');
     await page.click('#log .undo');
-    await page.waitFor(`document.querySelectorAll('#queue li[data-id]').length === 3`, 5000, 'it to come back');
+    await page.waitFor(`document.querySelectorAll('#queue li[data-id]').length === 2`, 5000, 'it to come back');
     noErrors(page);
   });
 

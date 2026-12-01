@@ -19,10 +19,10 @@
   start, and the queue's header says how long the whole queue is and when it should end (if nothing is
   skipped; not while paused). A song's length shows as soon as YouTube says it: straight away for searches,
   playlists and the DJ's picks, once it has downloaded for a link.
-- **Which channel it's from**: every song's title ends with its YouTube channel, like "Summer Is Blue by
-  Sainté": what's playing, the queue, the history, Activity and `--status`, and the phone's lock screen.
-  YouTube's automatic artist channels lose their " - Topic". It's known once a song is found or downloaded,
-  so songs downloaded by an older Couchwave don't have one.
+- **Which channel it's from**: songs show their YouTube channel, like "Summer Is Blue by Sainté", wherever
+  they're named (on the phone's lock screen, above who added it). YouTube's automatic artist channels lose
+  their " - Topic". It's known once a song is found or downloaded, so songs downloaded by an older Couchwave
+  don't have one.
 - **In sync** for everyone: the song and where it's up to are the same on every screen. Anyone can pause or
   resume for everyone with the pause button, or by clicking the video (double-clicking goes full screen).
   While it's paused, the video says who paused it. The pause button in your phone's lock-screen controls (or
@@ -82,21 +82,23 @@
 - **Keeps yt-dlp up to date** by itself, since YouTube changes often (and says so if it can't), and says in
   Activity when there's a new Couchwave (see `updateCheck` in the [settings](INSTALL.md#settings)). If
   YouTube keeps asking it to sign in, it can use a signed-in account (see `youtubeCookies`).
-- **Looks after itself**: a download or ffmpeg that gets stuck is stopped and tried again, downloads pause
-  before the disk fills up, a missing yt-dlp or ffmpeg is named in Activity when Couchwave starts, a damaged
-  save file is kept aside instead of stopping Couchwave, its log file trims itself, and it backs itself up
-  every day (the last 7 days, in `data/backups/`). `/health` tells an uptime monitor whether it's well.
+- **Looks after itself**: a stuck download is stopped and tried again; a stuck ffmpeg is stopped and the song
+  plays anyway; a song whose file has gone missing is downloaded again. Downloads pause when the disk is nearly
+  full, a missing yt-dlp or ffmpeg is named in Activity when Couchwave starts, a damaged save file is kept
+  aside instead of stopping it, its log trims itself, and it backs itself up every day (the last 7 days, in
+  `data/backups/`). `/health` tells an uptime monitor whether it's well.
 - **Easy to get going**: the first start says where to open Couchwave, the address for friends at home and
   the room password, and the join screen, opened at `localhost` on the computer running it, shows the address
   to share.
-- **Locked down**: browsers only run Couchwave's own scripts (so even a bug letting code into a chat message
-  couldn't run it), other sites can't show it inside theirs or act as someone who's logged in, and YouTube
-  isn't told your room's address. (Each browser does fetch the songs' pictures straight from YouTube, and
-  GIFs from KLIPY, so those see its IP address and which ones it asked for.) Over `https://`, browsers are
-  told to always use it; if friends reach it over plain http from the internet, the log warns you. Wrong
-  passwords and new nicknames are limited.
-  yt-dlp is only allowed to read YouTube, so a link that only looks like YouTube can't send it anywhere
-  else. On Linux and Mac, only the user running Couchwave can read `config.json` and `data/`.
+- **Locked down**:
+  - Browsers only run Couchwave's own scripts, so code slipped into a chat message couldn't run. Other sites
+    can't show it inside theirs or act as someone who's logged in.
+  - YouTube isn't told your room's address. Each browser does fetch songs' pictures straight from YouTube (and
+    GIFs from KLIPY), so those see its IP address and which ones it asked for.
+  - Over `https://`, browsers are told to always use it. If friends reach it over plain http from the
+    internet, the log warns you.
+  - Wrong passwords and new nicknames are limited, and yt-dlp can only read YouTube.
+  - On Linux and Mac, only the user running Couchwave can read `config.json` and `data/`.
 
 ## Server commands
 
@@ -106,14 +108,14 @@ Run them as the same user Couchwave runs as: on Linux, without `sudo`.
 | Command | What it does |
 |---|---|
 | `node server.js` | Starts Couchwave. On Windows, `start.cmd` does this, and restarts it when you save `config.json`. |
-| `node server.js --stop` | Saves everything and stops Couchwave, and on Windows keeps `start.cmd` (or the startup task) from starting it again; `stop.cmd` does the same with a double-click. For the Linux service, use `sudo systemctl stop couchwave`. |
+| `node server.js --stop` | Saves everything and stops Couchwave, and on Windows keeps `start.cmd` (or the startup task) from starting it again; `stop.cmd` does the same with a double-click. For the Linux service, use `sudo systemctl stop couchwave`; in Docker, `docker compose stop`. |
 | `node server.js --logout-everyone` | Everyone has to log in again. Accounts and passwords are kept. |
-| `node server.js --set-password <name>` | For a forgotten password: asks for the new one (4+ characters, hidden as you type, and kept out of your command history). Logs them out everywhere; send them the new one. You can also put the password after the name. |
+| `node server.js --set-password <name>` | For a forgotten password: asks for the new one (4+ characters, hidden as you type). Logs them out everywhere; send them the new one. You can also put the password after the name, but then it stays in your command history. |
 | `node server.js --delete-account <name>` | Deletes an account and logs it out. Whoever takes the nickname next starts fresh: songs the old one queued stay, as added by "someone". |
 | `node server.js --remove-song <song>` | Takes a song out of the queue straight away, with no vote (and no Undo): give its number in the queue, its YouTube link, or part of its name. It shows the song and asks before removing it. On its own, it lists the queue with the numbers. |
 | `node server.js --clear <what>` | Clears the `chat`, the `activity` log or the played `history` (one or more, like `--clear chat activity`), or `all` of them, for everyone, straight away. It asks first, since it can't be undone, and Activity notes that it was cleared. On its own, it says how much there is of each. |
 | `node server.js --status` | How Couchwave is doing: whether it's running, who's online, what's playing, the queue, the DJ, the free disk space, the versions of yt-dlp, ffmpeg and Node.js, and whether there's a newer Couchwave. |
-| `node server.js --update` | Updates to the newest release: checks the download's checksum, tries the new version out first, keeps the old one in `data/update/previous`, restarts Couchwave, and goes back if the new version doesn't start. On Windows `update.cmd` does the same with a double-click. Not in a git copy (use `git pull`) or Docker. See [Updating](INSTALL.md#updating). |
+| `node server.js --update` | Updates to the newest release: checks the download's checksum, tries the new version out first, keeps the old one in `data/update/previous`, and restarts Couchwave (going back if the new version doesn't start; if you start it by hand, start it again yourself). On Windows `update.cmd` does the same with a double-click. Not in a git copy (use `git pull`) or Docker. See [Updating](INSTALL.md#updating). |
 | `node server.js --version` | Shows which version of Couchwave this is. |
 
 Nicknames ignore capitals and extra spaces (`lvj` is `LVJ`). Changing the room password in `config.json`

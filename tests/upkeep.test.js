@@ -129,6 +129,18 @@ test('leftover downloads are cleared away; the files of songs still queued or pl
   await waitFor(() => !['77-1700000000000.mp4', '77-1700000000000.m4a', 'stray.mp4.part'].some(f => fs.existsSync(path.join(dl, f))), 3000, 'the leftovers to go');
   const saved = JSON.parse(fs.readFileSync(s.statePath, 'utf8'));
   for (const q of [saved.current, ...saved.queue]) assert.ok(fs.existsSync(path.join(dl, path.basename(q.file))), `${q.title}: kept`);
+  const failed = await start({ initial: { ...playing, queue: [song(3, 'Failed', 'Zed', { status: 'failed', error: 'Unavailable', tries: 3, file: 'failed-3.mp4' })] } });
+  await waitFor(() => !fs.existsSync(path.join(failed.dir, 'data', 'downloads', 'failed-3.mp4')), 3000, 'a failed song\'s file to go');
+});
+
+test('songs whose files are gone (like after going back to a backup): downloaded again (the one that was playing too)', async () => {
+  const s = await start({ initial: { current: song(1, 'Playing', 'Zed', { duration: 100000 }), queue: [song(2, 'Next', 'Zed', { duration: 100000 })] } });
+  await s.stop();
+  fs.rmSync(path.join(s.dir, 'data', 'downloads'), { recursive: true, force: true });
+  await s.start();
+  const st = await waitFor(async () => { const x = await s.state(); return x.current && x.queue.length === 1 && x.queue[0].status === 'ready' && x; }, 8000, 'both songs');
+  assert.deepEqual([st.current.id, st.queue[0].id].sort(), [1, 2], 'both are still here');
+  for (const id of [1, 2]) assert.equal((await s.get('/video/' + id)).status, 200, 'song ' + id + ' can play');
 });
 
 test('the downloads folder deleted while Couchwave runs: it\'s made again, and songs carry on', async () => {

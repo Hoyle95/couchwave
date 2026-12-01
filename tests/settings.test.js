@@ -2,7 +2,7 @@
 const { test, describe, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs'), path = require('path');
-const { testServers, song, yt, waitFor, sleep, PASSWORD, testEnv, appCopy, run, freePort, AT_ONCE } = require('./helpers');
+const { testServers, song, yt, waitFor, sleep, PASSWORD, testEnv, appCopy, run, freePort, AT_ONCE, ROOT } = require('./helpers');
 
 const start = testServers({ after });
 const join = (s, body, headers) => s.req('POST', '/login', { body, cookie: '', headers });
@@ -91,6 +91,14 @@ test('"public": only exactly true opens the room: no room password (the join scr
   await s.logHas(/"public" is on: there's no room password/);
 });
 
+test('--update\'s trial run only answers on this computer (COUCHWAVE_LISTEN)', async t => {
+  const s = await start({ env: { COUCHWAVE_LISTEN: '127.0.0.1' } });
+  const { home } = (await s.get('/room', { cookie: '' })).json;
+  if (!home.length) return t.skip('no home network here');
+  for (const url of home) await assert.rejects(fetch(url + '/manifest.json', { signal: AbortSignal.timeout(5000) }), url);
+  assert.match(fs.readFileSync(path.join(ROOT, 'lib', 'update.js'), 'utf8'), /COUCHWAVE_LISTEN: '127\.0\.0\.1'/);
+});
+
 test('a port that\'s already in use: it says so plainly (is Couchwave already running?) and stops', async () => {
   const first = await start(), copy = appCopy();
   try {
@@ -102,9 +110,13 @@ test('a port that\'s already in use: it says so plainly (is Couchwave already ru
   } finally { copy.clean(); }
 });
 
-test('a mistake in config.json: it says what is wrong and how to fix it, instead of a bare error', async () => {
+test('a mistake in config.json: it says what is wrong and how to fix it, instead of a bare error; a byte order mark (some Windows editors add one) is no mistake', async () => {
   const copy = appCopy();
   try {
+    fs.writeFileSync(path.join(copy.dir, 'config.json'), '﻿' + JSON.stringify({ password: PASSWORD, port: await freePort(), updateCheck: false }));
+    assert.doesNotMatch((await run(copy.dir, ['--status'])).stdout, /Newest release/, 'commands read it too (updateCheck: false)');
+    fs.writeFileSync(path.join(copy.dir, 'config.json'), 'null');
+    assert.match((await run(copy.dir, [], { timeout: 15000 })).stderr, /No password set: put one in config\.json/);
     fs.writeFileSync(path.join(copy.dir, 'config.json'), '{\n  "password": "long-enough-pw",\n  "klipyKey": abc123"\n}\n');
     const r = await run(copy.dir, [], { timeout: 15000 });
     assert.equal(r.status, 1);

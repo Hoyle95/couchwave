@@ -176,6 +176,26 @@ test('--logout-everyone: old logins stop working, the passwords still work', asy
   assert.equal((await s.get('/state')).status, 401, 'old cookie refused (while the server keeps running)');
   s.forget();
   assert.equal((await s.get('/state')).status, 200, 'logging in again works');
+  const key = path.join(s.dir, 'data', 'login-key'), good = fs.readFileSync(key, 'utf8');
+  fs.writeFileSync(key, '');
+  assert.equal((await s.get('/state')).status, 200, 'a login key that reads as empty (half written) is never used: the last one stays');
+  fs.writeFileSync(key, good);
+  await s.stop();
+  fs.writeFileSync(key, '');
+  await s.start();
+  assert.equal((await s.get('/state')).status, 401, 'empty when it starts: a new one is made');
+  assert.ok(fs.readFileSync(key, 'utf8').length >= 32);
+});
+
+test('an account with a damaged salt (a bad hand edit) doesn\'t stop anyone else logging in', async () => {
+  const s = await start();
+  await s.cookie('Bob'); await s.cookie('Cara');
+  const file = path.join(s.dir, 'data', 'accounts.json'), list = JSON.parse(fs.readFileSync(file, 'utf8'));
+  list.bob.salt = 12345;
+  fs.writeFileSync(file, JSON.stringify(list));
+  const tries = await Promise.all(Array.from({ length: 6 }, () => join(s, { password: PASSWORD, name: 'Bob', own: ownPassword('Bob') })));
+  assert.deepEqual(tries.map(t => t.status), Array(6).fill(401));
+  assert.equal((await join(s, { password: PASSWORD, name: 'Cara', own: ownPassword('Cara') })).status, 204);
 });
 
 const admin = (s, ...args) => s.command(...args);

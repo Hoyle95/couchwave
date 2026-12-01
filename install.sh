@@ -97,7 +97,7 @@ if [ ! -f "$DIR/config.json" ]; then
     while ! free "$NEW_PORT" && [ "$NEW_PORT" -lt 3100 ]; do NEW_PORT=$((NEW_PORT + 1)); done
     [ "$NEW_PORT" != 3000 ] && echo "  port 3000 is already used by something else, so Couchwave gets port $NEW_PORT"
   fi
-  node -e 'require("fs").writeFileSync(process.argv[1], JSON.stringify({ password: require("crypto").randomBytes(6).toString("base64url"), port: Number(process.argv[2]), countMe: process.argv[3] === "true" }, null, 2) + "\n")' "$DIR/config.json" "$NEW_PORT" "$COUNT_ME"
+  node -e 'require("fs").writeFileSync(process.argv[1], JSON.stringify({ password: require("crypto").randomBytes(6).toString("base64url"), port: Number(process.argv[2]), countMe: process.argv[3] === "true" }, null, 2) + "\n", { mode: 0o600 })' "$DIR/config.json" "$NEW_PORT" "$COUNT_ME"
 fi
 
 if [ "$HAS_SYSTEMD" = 1 ]; then

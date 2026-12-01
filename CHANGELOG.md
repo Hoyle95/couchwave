@@ -12,6 +12,11 @@ Changes to Couchwave, newest first. "Unreleased" is what's been added since the 
   songs, votes, likes and undos. The songs stay in the queue, as added by "someone".
 - Text that's far too long to add is refused with "That's too long", instead of looking like the server
   couldn't be reached.
+- In Docker, `--stop` says to use `docker compose stop`. It used to say it had stopped, and Docker started it
+  again.
+- The queue only redraws the songs that changed, so a Remove button waiting for its second click no longer
+  forgets the first when another song's download moves on.
+- While data/state.json can't be saved, the log says so once, not every second.
 
 ### Fixed
 
@@ -42,6 +47,24 @@ Changes to Couchwave, newest first. "Unreleased" is what's been added since the 
 - `--clear` no longer undoes what happened if Couchwave ran and stopped while it waited for your answer.
 - `--update` waits longer (5 seconds) for a file another program is holding, like an antivirus.
 - The one-line installs say so when `COUCHWAVE_PORT` isn't a port number, before changing anything.
+- **After a restart of more than 10 seconds, the first person back could skip a song or vote one out alone.**
+  Everyone who was here still counts for 10 seconds, while their pages reconnect.
+- **Songs whose files were gone played as silence** (like after going back to a backup). They're downloaded
+  again now.
+- **Closing the page showed "left" after a minute**, and kept counting you in votes until then, instead of after
+  about 10 seconds.
+- **In Docker, commands could go unanswered** ("didn't answer within 10 seconds"), since they run as another user
+  there. The same goes for commands run with sudo on a new Linux install.
+- **A config.json saved with a byte order mark** (some Windows editors and PowerShell add one) was read as empty by
+  commands, which could stop `--update` with "didn't start in a trial run".
+- One damaged entry in `data/accounts.json` could stop everyone logging in until a restart.
+- A login key that was empty or half written (like on a full disk) is never used: a new one is made.
+- `--update`'s trial run only answers on this computer, not on the network.
+- Songs can download when Couchwave's folder has a `%` in its name.
+- A song that fails after downloading no longer keeps its file on the disk.
+- On Linux, the one-line install keeps the room password private from the start, not from Couchwave's first run.
+- Closing the page while a picture or font loads no longer leaves its file open on the server.
+- Through proxies that mark page files as compressed (like nginx), browsers reuse the ones they have.
 
 ## v0.5.1 beta (2026-11-27)
 

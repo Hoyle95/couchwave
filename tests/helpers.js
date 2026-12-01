@@ -53,7 +53,7 @@ class Server {
 
   async start() {
     if (!this.dir) {
-      this.dir = fs.mkdtempSync(path.join(os.tmpdir(), 'couchwave-test-'));
+      this.dir = fs.mkdtempSync(path.join(os.tmpdir(), 'couchwave-test-100%-'));
       for (const f of APP_FILES) fs.cpSync(path.join(ROOT, f), path.join(this.dir, f), { recursive: true });
       fs.mkdirSync(path.join(this.dir, 'data', 'downloads'), { recursive: true });
       await this.newPort();

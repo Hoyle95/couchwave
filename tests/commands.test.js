@@ -102,7 +102,7 @@ test('a command that goes wrong says so in plain words; one the server can\'t ta
   const s = await start({ initial: playing, nodeArgs: ['--require', path.join(__dirname, 'fakes', 'stuck-request.js')] });
   await s.post('/chat', { text: 'still here' });
   const requests = path.join(s.dir, 'data', 'requests');
-  fs.mkdirSync(requests, { recursive: true });
+  assert.ok(fs.existsSync(requests), 'the server makes the folder, so it can always delete what another user puts in it');
   fs.writeFileSync(path.join(requests, 'odd.json'), 'null');
   fs.writeFileSync(path.join(requests, 'stuck.json'), JSON.stringify({ clear: ['chat'] }));
   await s.logHas(/ignoring a command: can't delete .*stuck\.json \(EACCES\)\. Run commands as the user Couchwave runs as/);
@@ -139,6 +139,11 @@ test('--stop: saves everything and stops; under systemd it says to use systemctl
   assert.equal(r.status, 1);
   assert.match(r.stdout, /systemd service .* sudo systemctl stop couchwave/);
   assert.equal((await systemd.get('/manifest.json', { cookie: '' })).status, 200, 'still running');
+  const docker = await start({ env: { COUCHWAVE_FAKE_DOCKER: '1' } });
+  r = await docker.command('--stop');
+  assert.equal(r.status, 1);
+  assert.match(r.stdout, /runs in Docker here.*docker compose stop\. Nothing was changed\./);
+  assert.equal((await docker.get('/manifest.json', { cookie: '' })).status, 200, 'still running');
 });
 
 async function folder(extra) {
