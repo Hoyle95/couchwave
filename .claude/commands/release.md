@@ -11,7 +11,7 @@ version; only fixes: a patch) and ask.
 
 - On `main`, nothing uncommitted, `main` the same as `origin/main` (`git status -sb`).
 - The latest **Tests** run on GitHub passed on Linux and Windows (`gh run list --workflow Tests --limit 1`).
-- `node --test` passes here.
+- The tests pass here (the command is in CLAUDE.md, under Tests).
 - `## Unreleased` in CHANGELOG.md has entries. Read them, and anything not yet released in the docs.
 
 ## 2. Set the version
@@ -23,7 +23,7 @@ version; only fixes: a patch) and ask.
   `couchwave-v$ARGUMENTS-beta.zip`** from the release (not "Source code"), then **Updating?** and how (see the
   notes in step 4). Above it, add a fresh `## Unreleased` with `Nothing yet.`
 - Check README.md and docs/ for anything still described as unreleased or planned.
-- Run `node --test` again.
+- Run the tests again.
 
 ## 3. Commit and push (ask first)
 

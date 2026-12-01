@@ -33,7 +33,9 @@ in [docs/FEATURES.md](docs/FEATURES.md#for-developers); how people install and r
 
 ## Tests
 
-- `node --test` runs everything (about 40 seconds). Each test gets its own throwaway server in a temporary folder
+- `node --test` runs everything (about 45 seconds). On a PC with more than 8 CPU threads, use
+  `node --test --test-concurrency=8`: Node otherwise runs so many files at once that the browser tests time out.
+  (With 8 or fewer, leave it off: it would run more at once, not less.) Each test gets its own throwaway server in a temporary folder
   with stand-ins for yt-dlp, ffmpeg and ffprobe (`tests/fakes/`), so it needs no internet and never touches a
   real install. Add or adjust tests with every change, and run the whole suite before saying it works.
 - The page is tested in a real headless Chrome or Edge (`tests/page-browser.test.js`, driven by `tests/browser.js`
