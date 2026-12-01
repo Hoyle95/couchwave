@@ -112,6 +112,7 @@ test('the page and its files are public; the page, style and scripts are always 
     assert.deepEqual(zlib.gunzipSync((await s.get(url, { cookie: '', headers: { 'Accept-Encoding': 'gzip' } })).body), plain, url + ' (gzip)');
     const again = await s.get(url, { cookie: '', headers: { 'If-None-Match': r.headers.etag } });
     assert.deepEqual([again.status, again.body.length], [304, 0], url + ': unchanged');
+    assert.equal((await s.get(url, { cookie: '', headers: { 'If-None-Match': `"other", W/${r.headers.etag}` } })).status, 304, url + ': unchanged, asked through a proxy that marks it W/');
   }
   assert.equal((await s.get('/manifest.json', { cookie: '' })).json.name, 'Couchwave');
 });

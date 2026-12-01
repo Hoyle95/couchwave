@@ -46,18 +46,17 @@ irm https://raw.githubusercontent.com/Hoyle95/couchwave/main/install.ps1 | iex
 curl -fsSL https://raw.githubusercontent.com/Hoyle95/couchwave/main/install.sh | bash
 ```
 
-It does everything the step-by-step guides below do, with good defaults:
+It does what the step-by-step guides below do, with good defaults:
 
+- on a new install, asks whether Couchwave may count this server, anonymously (type `y` or `n`; off unless
+  you say yes: see [Counting servers](#counting-servers)),
 - installs Node.js, yt-dlp and ffmpeg if they're missing (with winget on Windows, apt on Linux),
-- downloads the newest Couchwave release into a `Couchwave` folder in your home folder (`couchwave` on
-  Linux), after checking it against the checksum GitHub publishes for it,
-- makes it start with the computer (a scheduled task on Windows, a service on Linux), and lets friends on
-  your home network in (a Windows Firewall rule for private networks, or ufw rules if ufw is on),
-- for a new install, asks one question: whether Couchwave may count this server, anonymously (type `y` or
-  `n`; see [Counting servers](#counting-servers)). It's off unless you say yes.
-- starts it, then shows its address, the address for friends on your network, and the room password. If
-  port 3000 is already used by another program, a new install takes the next free one (3001, 3002…) and
-  shows it.
+- downloads the newest release into `Couchwave` in your home folder (`couchwave` on Linux), and checks it
+  against GitHub's checksum,
+- makes it start with the computer (a scheduled task, or a service on Linux), and lets friends on your home
+  network in (a Windows Firewall rule for private networks, or ufw rules if ufw is on),
+- starts it, then shows its address, the one for friends on your network, and the room password. If another
+  program uses port 3000, a new install takes the next free one (3001, 3002…).
 
 On Windows it asks for administrator rights once (for starting with the PC and the firewall rule); on Linux
 it asks for your password for `sudo`. **To update**, double-click `update.cmd` (Windows) or run
@@ -174,7 +173,8 @@ number in `ports` (like `"8080:3000"`) rather than `port` in config.json.
 
 - **Updating**: `docker compose pull`, then `docker compose up -d`. "A newer Couchwave is out" in Activity
   says the same. (`--update` doesn't work in Docker: the image is the update.)
-- **Commands** like `--status` run inside it: `docker compose exec couchwave node server.js --status`.
+- **Commands** like `--status` run inside it: `docker compose exec couchwave node server.js --status`. To stop
+  it, use `docker compose stop` (not `--stop`: Docker would start it again).
 - **Being counted** is off unless you add `"countMe": true` to config.json: see
   [Counting servers](#counting-servers).
 - **Health**: Docker checks [`/health`](#troubleshooting) by itself, so `docker ps` shows whether it's healthy.
@@ -202,12 +202,15 @@ itself when you save it; otherwise, restart it. A setting missing from an older 
   slow connection.
 - `public`: see below. Keep it `false`.
 - `trustProxy`: which proxies Couchwave believes about who's visiting and whether it's over `https://` (see
-  [Letting friends in](#letting-friends-in)). Most setups don't need it: by default it trusts proxies on this
-  computer and on private networks (your home network, Docker, Tailscale), so a device there could pretend to
-  be someone else; keep those networks to people you trust. A proxy anywhere else, like a rented server, needs
-  its address or range listed: `["203.0.113.5"]` or `["10.8.0.0/24"]`. `false` trusts no proxy: use it when
-  nothing sits in front of Couchwave, and always if it's reachable straight from the internet without one
-  (like Docker Desktop with a router port opened, where every visit seems to come from inside).
+  [Letting friends in](#letting-friends-in)). Most setups don't need it.
+  - By default, proxies on this computer and on private networks (your home network, Docker, Tailscale) are
+    trusted. A device there could pretend to be at another address and so dodge the limits on guessing: keep
+    those networks to people you trust.
+  - A proxy anywhere else, like a rented server, needs its address or range listed: `["203.0.113.5"]` or
+    `["10.8.0.0/24"]`.
+  - `false` trusts no proxy. Use it when nothing sits in front of Couchwave, and always if it's reachable
+    straight from the internet without one (like Docker Desktop with a router port opened, where every visit
+    seems to come from inside).
 - `countMe`: `true` lets Couchwave tell its maker once a day that this server is running, anonymously (the
   version, operating system, CPU type and whether it's in Docker). Off (`false`) unless you turn it on: see
   [Counting servers](#counting-servers).
@@ -220,7 +223,7 @@ itself when you save it; otherwise, restart it. A setting missing from an older 
     [yt-dlp's guide](https://github.com/yt-dlp/yt-dlp/wiki/Extractors#exporting-youtube-cookies)). Keep it in
     `data/`, so it's never shared or uploaded.
   - or a browser on this computer where you're signed in to YouTube: `"firefox"`, `"chrome"`, `"edge"`,
-    `"brave"`, `"opera"`, `"vivaldi"`, `"chromium"` or `"safari"`. On Windows, Chrome and Edge's cookies
+    `"brave"`, `"opera"`, `"vivaldi"`, `"whale"`, `"chromium"` or `"safari"`. On Windows, Chrome and Edge's cookies
     usually can't be read; Firefox or a cookies file work.
 
   Use a spare Google account, not your main one: YouTube can block an account it thinks is a bot.
@@ -231,9 +234,8 @@ itself when you save it; otherwise, restart it. A setting missing from an older 
 
 > [!WARNING]
 > **Keep `public` set to `false`.** With `"public": true` there's no room password: anyone who finds your
-> address can join, chat, and add songs that **your computer then downloads**. Nicknames still have their
-> own passwords, but strangers can simply make up new ones. We strongly recommend never turning it on,
-> especially if Couchwave can be reached from the internet.
+> address can join, chat, and add songs that **your computer then downloads**. Nicknames keep their passwords,
+> but strangers can make up new ones. We strongly recommend never turning it on, above all on the internet.
 
 ## GIFs in the chat
 
@@ -270,8 +272,7 @@ What to know:
 
 Everything Couchwave saves is in `data/`: the queue, chat and history, the accounts (passwords scrambled,
 never stored as typed) and who's logged in, the downloaded songs and the logs. **To back up, copy `data/`**
-(and `config.json`). Downloads pause by themselves if the disk gets down to its last 2 GB, so Couchwave
-never fills it. To wipe the chat, the Activity log or the played history, see `--clear` in the
+(and `config.json`). No new downloads start while the disk has less than 2 GB free. To wipe the chat, the Activity log or the played history, see `--clear` in the
 [server commands](FEATURES.md#server-commands).
 
 On Linux and Mac, only the user running Couchwave can read `data/` and `config.json` (they hold the
@@ -282,7 +283,7 @@ to edit `config.json` from outside it.
 Couchwave also backs itself up once a day, into `data/backups/` (a folder for each day, keeping the last 7):
 the accounts and logins, the queue, chat and history, and `config.json`. To go back to one, stop Couchwave,
 copy that day's files back into `data/` (and `config.json` back into the Couchwave folder), and start it
-again. For a copy somewhere safer, copy `data/backups/` to another drive now and then.
+again. Songs aren't in the backups: queued ones are downloaded again. For a copy somewhere safer, copy `data/backups/` to another drive now and then.
 
 ## Counting servers
 
@@ -383,6 +384,10 @@ To host it publicly, we recommend either:
   }
   ```
 
+> [!IMPORTANT]
+> **Don't just open Couchwave's port on your router.** Without a tunnel or proxy, passwords travel unencrypted
+> and strangers are harder to tell apart. Keep the long room password Couchwave made up, too.
+
 Either way, use `https://`: passwords and logins travel over it, and phones only offer "Install app" on
 secure sites. Both tell Couchwave who's visiting and that it's over `https://`, so logins are never sent
 unencrypted and wrong passwords are counted for each visitor, not everyone at once. They can run on this
@@ -424,7 +429,7 @@ It asks first (saying how many people are listening, since it restarts Couchwave
 4. restarts Couchwave the right way for how it runs (`start.cmd` and the startup task pick the new files up
    by themselves; the Linux service is asked to restart; started by hand, it stops it and says to start it
    again),
-5. and if the new version doesn't come up, puts the old one back.
+5. and if it restarted Couchwave and the new version doesn't come up, puts the old one back.
 
 If it's cut short (like by a power cut), run it again (after 15 minutes, if it says another update is running).
 
@@ -470,12 +475,11 @@ them to `config.json` (see [Settings](#settings)).
 ## Troubleshooting
 
 - **Songs fail with "Blocked by YouTube", "YouTube rate limit" or "bot check"**: run `yt-dlp -U`, then press
-  the song's retry button (Couchwave updates yt-dlp daily, but YouTube sometimes changes faster). If it keeps
-  happening, YouTube is checking your connection, often after a lot of downloads or on a VPN; it usually
-  passes within a few hours.
-  Meanwhile Couchwave backs off by itself: downloads pause (a minute, then longer, up to 15 minutes), then go
-  one song at a time until one works, and the queue shows when each tries again. If it keeps coming back, see
-  `youtubeCookies` in the [settings](#settings).
+  the song's retry button (Couchwave updates yt-dlp daily, but YouTube sometimes changes faster). Otherwise
+  YouTube is checking your connection, often after a lot of downloads or on a VPN; it usually passes within a
+  few hours. Meanwhile downloads pause (a minute, then longer, up to 15 minutes), then go one song at a time
+  until one works, and the queue shows when each tries again. If it keeps coming back, see `youtubeCookies`
+  in the [settings](#settings).
 - **Just one song fails, again and again**, while others download fine: YouTube wants a signed-in account
   for that video. Pick another version of the song (or use `youtubeCookies`). If it's someone else's,
   `node server.js --remove-song <its number>` takes it out without a vote.
@@ -483,9 +487,8 @@ them to `config.json` (see [Settings](#settings)).
   (like `apt`), which won't let it update itself, so it goes out of date as YouTube changes. Update it the same
   way now and then (`pip install -U yt-dlp`, or your package manager), or install it as in the steps for
   [Linux](#linux-debian-ubuntu-raspberry-pi-os) so Couchwave can keep it up to date.
-- **To check on Couchwave**: `node server.js --status` in the Couchwave folder says whether it's running,
-  who's online, what's playing, the queue, the free disk space, its tools' versions and whether there's a
-  newer Couchwave.
+- **To check on Couchwave**: run `node server.js --status` in the Couchwave folder (see
+  [server commands](FEATURES.md#server-commands)).
 - **For an uptime monitor** (like Uptime Kuma): `http://<address>:3000/health` answers `{"ok":true}` without
   logging in, or an error (503) saying which, while Couchwave can't save its data or read its accounts. It
   says nothing else about your room.

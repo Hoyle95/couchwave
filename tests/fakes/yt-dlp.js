@@ -78,7 +78,9 @@ if (args.includes('--flat-playlist')) {
     process.exit(0);
   }, /slow/.test(q) ? 1500 : 0);
 } else {
-  const out = args[args.indexOf('-o') + 1];
+  const template = args[args.indexOf('-o') + 1];
+  if (/%/.test(template.replace(/%%/g, ''))) { console.error('ERROR: invalid output template'); process.exit(1); }
+  const out = template.replace(/%%/g, '%');
   const id = idOf(target);
   const part = out + '.part';
   try { fs.writeFileSync(part, ''); } catch {}

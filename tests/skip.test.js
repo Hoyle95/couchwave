@@ -106,6 +106,12 @@ describe('vote to skip', { concurrency: AT_ONCE }, () => {
     const st = await s.state();
     assert.deepEqual(st.skip.voters, ['Alice']);
     assert.deepEqual(st.queue.find(q => q.id === 3).removeVoters, ['Bob']);
+    await s.stop();
+    await sleep(secs(12));
+    await s.start();
+    await s.state('Alice');
+    await sleep(secs(3));
+    assert.equal(await title(s), 'Song A', 'a slow restart: the first one back doesn\'t win alone, while the others are still coming back');
   });
 
   test('votes needed: 60% of the people online by default, rounded up (2 of 3, 3 of 4, 5 of 7, 6 of 9)', async () => {

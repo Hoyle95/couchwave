@@ -52,7 +52,7 @@ async function pollOnce() {
   $('queueTotal').innerHTML = !times.total ? ''
     : `<span id="queueLength" title="How long the queue is${times.unknown ? ' (some songs\' lengths aren\'t known yet)' : ''}">${icon('hourglass')}${fmt(times.total)}${times.unknown ? '+' : ''}</span>`
     + (times.ends ? `<span id="queueEnds" title="When the queue should end, if nothing is skipped">${icon('clock')}~${hhmm(times.ends)}</span>` : '');
-  const queueHtml = s.queue.map((q, i) => `
+  const queueRows = s.queue.map((q, i) => `
     <li data-id="${q.id}">
       <span class="num">${i + 1}</span>
       ${q.url ? `<button class="ghost copy" data-url="${esc(q.url)}" title="Copy the YouTube link" aria-label="Copy the YouTube link">${icon('copy')}</button>`
@@ -69,8 +69,10 @@ async function pollOnce() {
         : `<span class="badge ${esc(q.status)}">${QUEUE_BADGE[q.status] || esc(q.status)}</span>`}
       ${q.status === 'failed' && !q.retrying ? `<button class="ghost retry" title="Try downloading again" aria-label="Try downloading again">${icon('retry')}</button>` : ''}
       ${delButton(q, s)}
-    </li>`).join('') || '<li class="empty">Queue is empty — add something!</li>';
-  if (queueHtml !== lastQueue) { $('queue').innerHTML = queueHtml; lastQueue = queueHtml; }
+    </li>`);
+  if (lastQueue === '') drawnLists.delete($('queue'));
+  drawList($('queue'), queueRows.length ? queueRows : ['<li class="empty">Queue is empty — add something!</li>']);
+  lastQueue = 'drawn';
 
   if (s.log) {
     const key = l => `${l.t}|${l.by}|${l.text}`, fresh = logKeys ? s.log.filter(l => !logKeys.has(key(l)) && l.by !== myName) : [];

@@ -48,8 +48,9 @@ jobs:
           docker exec couchwave yt-dlp --version
           docker exec couchwave ffmpeg -version | head -1
           docker exec -u node couchwave sh -c 'test -w /opt/yt-dlp/yt-dlp'
-          docker exec -u node couchwave node server.js --status | tee status.txt
+          docker exec couchwave node server.js --status | tee status.txt
           grep -q "is running on port 3000" status.txt
+          docker exec couchwave node server.js --stop | grep -q "docker compose stop"
           docker exec -u node couchwave node server.js --update 2>&1 | grep -q "running in Docker: update it by pulling the new image"
 
       - name: Stopping saves; starting again keeps everything, without a second welcome; Docker sees it as healthy

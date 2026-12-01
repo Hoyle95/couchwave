@@ -45,6 +45,13 @@ describe('joined / left', { concurrency: AT_ONCE }, () => {
     const after = (Date.now() - closedAt) / 1000 / TIME;
     assert.ok(after >= 9 && after < 22, `"left" after ${after.toFixed(1)} (server) seconds`);
     assert.deepEqual((await s.state()).users, ['Alice']);
+    await s.state('Bob'); const bob = await openEvents(s, 'Bob');
+    const bobClosedAt = Date.now();
+    await s.post('/bye', undefined, { as: 'Bob' });
+    bob.close();
+    await waitFor(async () => (await s.log()).includes('Bob: left'), secs(60), 'Bob: left');
+    const bobAfter = (Date.now() - bobClosedAt) / 1000 / TIME;
+    assert.ok(bobAfter < 35, `with instant updates open too (they close just after): "left" after ${bobAfter.toFixed(1)} (server) seconds`);
     stop();
   });
 
