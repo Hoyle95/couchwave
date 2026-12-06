@@ -6,6 +6,14 @@ Changes to Couchwave, newest first. "Unreleased" is what's been added since the 
 
 ### Fixed
 
+- **A YouTube link pasted without `https://`** (like `youtube.com/watch?v=…`) is added as that video, not
+  searched for as text.
+- **A new nickname can't look like one that's taken**: "Alice" spelt with Cyrillic letters is refused while
+  Alice exists, so nobody can pass as someone else.
+- A chat message of only invisible characters is ignored, instead of showing as a blank message.
+- **yt-dlp solves YouTube's challenges with Couchwave's own Node.js**, so no song versions go missing for want of
+  another JavaScript runtime. Before, yt-dlp only looked for Deno, which most installs don't have, and warned that
+  "some formats may be missing".
 - **The join screen has one scrollbar, not two.** The room page behind it no longer scrolls, so on a short
   window only the join screen itself scrolls, and only when it doesn't fit.
 

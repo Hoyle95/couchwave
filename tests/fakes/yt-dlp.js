@@ -11,6 +11,8 @@ const cookies = args.findIndex(a => a === '--cookies' || a === '--cookies-from-b
 if (cookies >= 0) fs.appendFileSync('cookies-used.log', `${args.includes('--flat-playlist') ? 'list' : 'download'} ${args[cookies]} ${args[cookies + 1]}\n`);
 
 const sites = args.indexOf('--use-extractors');
+const js = args.indexOf('--js-runtimes');
+if (!args.includes('-U')) fs.appendFileSync('yt-dlp-js.log', `${js >= 0 ? args[js + 1] : 'none'}\n`);
 if (!args.includes('-U')) fs.appendFileSync('yt-dlp-sites.log', `${args.includes('--flat-playlist') ? 'list' : 'download'} ${sites >= 0 ? args[sites + 1] : 'any'}\n`);
 
 if (args.includes('-U')) {

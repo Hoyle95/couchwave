@@ -273,6 +273,13 @@ test('look-alike nicknames: invisible characters, other widths and mixed alphabe
   const r = await join(s, { password: PASSWORD, name: 'Аlice', own: 'other-pw' });
   assert.equal(r.status, 400, 'a Cyrillic letter among Latin ones');
   assert.equal((await join(s, { password: PASSWORD, name: 'Алиса', own: 'other-pw' })).status, 204, 'one alphabet is fine');
+  for (const name of ['Аӏісе', 'АӏІСЕ']) {
+    const like = await join(s, { password: PASSWORD, name, own: 'other-pw' });
+    assert.deepEqual([like.status, like.text], [400, 'Someone here is already called "Alice", and your nickname looks the same. Pick a different one'], `${name}: all Cyrillic, but it reads as Alice`);
+  }
+  const dj = await join(s, { password: PASSWORD, name: 'ԁј', own: 'other-pw' });
+  assert.deepEqual([dj.status, dj.text], [400, 'Pick a different nickname'], 'all Cyrillic, but it reads as DJ');
+  assert.equal((await join(s, { password: PASSWORD, name: 'Алиса', own: 'other-pw' })).status, 204, 'a real Cyrillic name that doesn\'t look like anyone else\'s still works');
 });
 
 test('a long nickname is cut to 30 letters without breaking an emoji in half, so it can still log in', async () => {
