@@ -425,6 +425,7 @@ body.fs #chat, body.fs #log { flex: 1 1 0; height: auto; }
   background: radial-gradient(700px 400px at 50% 0%, var(--glow1), transparent 70%), var(--bg);
 }
 #join { grid-template-rows: 1fr auto; }
+html:has(#join:not([hidden])) { overflow: hidden; }
 .joinCard { width: 100%; max-width: 360px; display: flex; flex-direction: column; gap: 10px; text-align: center; }
 .joinCard form { display: contents; }
 .overlay .logo { width: 64px; height: 64px; border-radius: 18px; margin: 0 auto 6px; }
