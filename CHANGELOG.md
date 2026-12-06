@@ -4,13 +4,37 @@ Changes to Couchwave, newest first. "Unreleased" is what's been added since the 
 
 ## Unreleased
 
+### Changed
+
+- **Couchwave needs Node.js 22 or newer** (it was 18.15), because yt-dlp needs it to solve YouTube's challenges.
+  The one-line installs get Node.js 22 when the computer's is older. On an older Node.js, Couchwave still runs
+  but says so in Activity, and some songs may not download. To get it: run the one-line install again, or install
+  the LTS version from [nodejs.org](https://nodejs.org). The Docker image already has it.
+
 ### Fixed
 
+- **Updating with the Windows install only stops this Couchwave.** Before, if Couchwave didn't stop when asked,
+  it also ended any other program started from a file called `start.cmd`. It also no longer runs Couchwave's
+  own files with administrator rights to stop it.
+- **`--clear` leaves a damaged `state.json` alone** (and says "Nothing was changed."), instead of writing an
+  empty room over it while Couchwave is off.
+- **Songs that can never download** (deleted or private videos) no longer take up places in `downloadAhead`,
+  so a playlist with lots of them can't hold up the songs after them.
+- A daily backup that couldn't copy everything is tried again later, instead of being kept as that day's backup.
+- If an update can't put its files in place and can't put the old ones back either, it says so, and where the
+  old files are. Before, it said they were put back.
+- A password that looks like a command (`--set-password Bob --logout-everyone`) is just the password. Before,
+  that logged everyone out instead.
+- Moving the position slider just as the song changes no longer moves the next song.
+- **A request that isn't finished within 15 seconds is closed.** Before, someone could hold half-sent
+  requests open for up to 5 minutes each, tying up a Couchwave that's open to the internet.
 - **A YouTube link pasted without `https://`** (like `youtube.com/watch?v=…`) is added as that video, not
   searched for as text.
 - **A new nickname can't look like one that's taken**: "Alice" spelt with Cyrillic letters is refused while
   Alice exists, so nobody can pass as someone else.
 - A chat message of only invisible characters is ignored, instead of showing as a blank message.
+- `--delete-account` and `--set-password` with no nickname say how to use them, instead of `No account ""`.
+  `--clear` says "1 song" and "1 chat message", not "1 songs".
 - **yt-dlp solves YouTube's challenges with Couchwave's own Node.js**, so no song versions go missing for want of
   another JavaScript runtime. Before, yt-dlp only looked for Deno, which most installs don't have, and warned that
   "some formats may be missing".

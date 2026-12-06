@@ -224,6 +224,11 @@ test('--delete-account (with Couchwave on or off): logged out at once, and whoev
   r = await admin(s, '--delete-account', 'nobody');
   assert.equal(r.status, 1);
   assert.match(r.stdout, /No account "nobody". Accounts: .*Bob/);
+  for (const command of ['--delete-account', '--set-password']) {
+    r = await admin(s, command);
+    assert.equal(r.status, 1);
+    assert.match(r.stdout, new RegExp(`^Usage: node server\\.js ${command} <nickname>.*\\n\\nAccounts: .*Bob`, 's'), `${command} with no nickname says how to use it`);
+  }
 
   const caras = await s.cookie('Cara');
   await s.post('/face', { face: '🦊' }, { as: 'Cara' });
@@ -250,6 +255,10 @@ test('--set-password: for a forgotten password. Old logins and password stop wor
   assert.equal(back.status, 204, 'the new one does');
   assert.equal((await s.state('Alice')).faces.Bob, '🐸', 'picture kept');
   assert.equal((await admin(s, '--set-password', 'nobody', 'whatever')).status, 1);
+  const flagLike = await admin(s, '--set-password', 'Bob', '--logout-everyone');
+  assert.match(flagLike.stdout, /"Bob" has a new password/, 'a password that looks like another command is just the password');
+  assert.equal((await s.get('/state', { as: 'Alice' })).status, 200, 'and nobody else was logged out');
+  assert.equal((await join(s, { password: PASSWORD, name: 'Bob', own: '--logout-everyone' })).status, 204);
   const asked = await run(s.dir, ['--set-password', 'Bob'], { input: 'typed-newX\b-p\u001b[D\u001b[3~\u001bOC\u0001w\u001b\n' });
   assert.equal(asked.status, 0, asked.stdout + asked.stderr);
   assert.match(asked.stdout, /^New password for "Bob" \(it won't show as you type\): /, 'without the password, it asks (so it stays out of the command history)');

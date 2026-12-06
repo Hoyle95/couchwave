@@ -196,8 +196,15 @@ a.onvolumechange = () => ($('muteBtn').innerHTML = icon(a.muted || a.volume === 
 
 const showTime = t => ($('time').textContent = fmt(t) + ' / ' + fmt(seek.max));
 
-seek.oninput = () => { seeking = true; showTime(seek.value); paint(seek); };
-seek.onchange = () => { seeking = false; a.currentTime = v.currentTime = +seek.value; post('/seek', { t: +seek.value }); };
+let seekFor = null;
+seek.oninput = () => { if (!seeking) seekFor = playingId; seeking = true; showTime(seek.value); paint(seek); };
+seek.onchange = () => {
+  const id = seekFor ?? playingId;
+  seeking = false; seekFor = null;
+  if (id !== playingId) return;
+  a.currentTime = v.currentTime = +seek.value;
+  post('/seek', { t: +seek.value, id });
+};
 const clock = () => (a.paused && !v.paused ? v : a);
 function onTime() {
   if (!a.paused && !document.hidden) syncVideo();

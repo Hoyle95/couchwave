@@ -74,13 +74,9 @@ if (-not $admin) {
 
 Step 'Checking for Node.js, yt-dlp and ffmpeg'
 Refresh-Path
-$nodeOk = $false
-if (Has node) {
-  $v = ((node --version) -replace '^v', '').Split('.')
-  $nodeOk = ([int]$v[0] -gt 18) -or ([int]$v[0] -eq 18 -and [int]$v[1] -ge 15)
-}
+function NodeOk { (Has node) -and ([int](((node --version) -replace '^v', '').Split('.')[0]) -ge 22) }
 $needed = @()
-if (-not $nodeOk) { $needed += 'OpenJS.NodeJS.LTS' }
+if (-not (NodeOk)) { $needed += 'OpenJS.NodeJS.LTS' }
 if (-not (Has yt-dlp)) { $needed += 'yt-dlp.yt-dlp' }
 function Install-Tool($id) {
   if (-not (Has winget)) { throw "winget isn't on this PC. Install 'App Installer' from the Microsoft Store, then run this again." }
@@ -93,6 +89,7 @@ if (-not (Has ffmpeg)) { Install-Tool 'Gyan.FFmpeg' }
 foreach ($tool in 'node', 'yt-dlp', 'ffmpeg') {
   if (-not (Has $tool)) { throw "$tool still can't be found after installing it. Restart the PC, then run this again." }
 }
+if (-not (NodeOk)) { throw "Couchwave needs Node.js 22 or newer, and this PC still finds $(node --version) first ($((Get-Command node).Source)). Uninstall the old Node.js, then run this again." }
 Write-Host "  Node.js $(node --version), yt-dlp $(yt-dlp --version)"
 
 Step 'Downloading the newest Couchwave'
@@ -114,16 +111,29 @@ Write-Host "  $($release.tag_name)"
 
 if (Test-Path (Join-Path $Dir 'server.js')) {
   Step "Stopping the Couchwave in $Dir, to update it"
-  if (Select-String -Path (Join-Path $Dir 'server.js') -Pattern "'--stop'" -SimpleMatch -Quiet) {
-    Push-Location $Dir
-    try { node server.js --stop | Out-Null } catch {}
-    Pop-Location
+  # Asked the way node server.js --stop asks, so none of the folder's code runs with administrator rights
+  $requests = Join-Path $Dir 'data\requests'
+  if ((IsCouchwave (Port)) -and (Test-Path $requests) -and (Select-String -Path (Join-Path $Dir 'server.js') -Pattern "'--stop'" -SimpleMatch -Quiet)) {
+    $ask = Join-Path $requests ("{0}-install" -f [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds())
+    [IO.File]::WriteAllText("$ask.tmp", '{"stop":true}')
+    Move-Item "$ask.tmp" "$ask.json" -Force
+    for ($i = 0; $i -lt 50 -and -not (Test-Path "$ask.reply"); $i++) { Start-Sleep -Milliseconds 200 }
+    Remove-Item "$ask.json", "$ask.reply" -Force -ErrorAction SilentlyContinue
   }
   Stop-ScheduledTask -TaskName $Task -ErrorAction SilentlyContinue
   Start-Sleep -Seconds 2
   if (IsCouchwave (Port)) {
-    Get-CimInstance Win32_Process -Filter "name='cmd.exe'" | Where-Object { $_.CommandLine -match 'start\.cmd' } |
-      ForEach-Object { taskkill /PID $_.ProcessId /T /F | Out-Null }
+    # Only this Couchwave: the start.cmd (or node --watch) above the server named in data\running.json
+    try { $id = [int](Get-Content (Join-Path $Dir 'data\running.json') -Raw | ConvertFrom-Json).pid } catch { $id = 0 }
+    $top = $null
+    for ($up = 0; $id -and $up -lt 4; $up++) {
+      $p = Get-CimInstance Win32_Process -Filter "ProcessId=$id"
+      if (-not $p -or $p.Name -notin 'node.exe', 'cmd.exe') { break }
+      $top = $p
+      if ($p.Name -eq 'cmd.exe') { break }
+      $id = $p.ParentProcessId
+    }
+    if ($top) { taskkill /PID $top.ProcessId /T /F | Out-Null }
     Start-Sleep -Seconds 2
   }
 }

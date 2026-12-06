@@ -248,7 +248,7 @@ test('youtubeCookies in config.json: handed to yt-dlp for downloads and for sear
 });
 
 test('a backup of the accounts, logins, queue and settings once a day, keeping the last 7 days', async () => {
-  const s = await start({ env: { COUCHWAVE_TIME_SCALE: '0.01' } });
+  const s = await start({ env: { COUCHWAVE_TIME_SCALE: '0.01' }, expectProblems: /backing up failed/ });
   await s.state();
   const backups = path.join(s.dir, 'data', 'backups'), day = path.join(backups, today());
   await waitFor(() => fs.existsSync(path.join(day, 'state.json')), 5000, 'today\'s backup');
@@ -260,6 +260,20 @@ test('a backup of the accounts, logins, queue and settings once a day, keeping t
   const kept = fs.readdirSync(backups).sort();
   assert.equal(kept[0], '2020-01-04', 'the oldest went');
   assert.equal(kept.at(-1), today(), 'today\'s is kept');
+  await s.stop();
+  fs.rmSync(day, { recursive: true });
+  const dj = path.join(s.dir, 'data', 'dj.json');
+  fs.rmSync(dj, { force: true });
+  fs.mkdirSync(dj);
+  await s.start();
+  await waitFor(() => /backing up failed: can't copy dj\.json/.test(s.logText()), 5000, 'the backup to fail');
+  await sleep(300);
+  assert.deepEqual(fs.readdirSync(backups).sort(), ['2020-01-04', '2020-01-05', '2020-01-06', '2020-01-07', '2020-01-08', '2020-01-09'],
+    'a backup that couldn\'t copy everything isn\'t kept as today\'s (nor half-made), and no older backup was let go for it');
+  await s.stop();
+  fs.rmSync(dj, { recursive: true });
+  await s.start();
+  await waitFor(() => fs.existsSync(path.join(day, 'state.json')), 5000, 'today\'s backup, once it can be made');
 });
 
 test('/health, for uptime monitors and Docker: OK without logging in, and a problem (503) while saving or reading accounts fails, until it\'s fixed', async () => {

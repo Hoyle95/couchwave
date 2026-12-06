@@ -164,3 +164,23 @@ test('a broken request (an address it can\'t read, or one cut off halfway) gets 
   assert.equal((await s.get('/manifest.json', { cookie: '' })).status, 200, 'still running');
   assert.equal((await s.post('/chat', ['an', 'array'])).status, 204, 'a body that isn\'t an object is ignored, not a crash');
 });
+
+test('a request that\'s never finished is closed after 15 seconds, so nobody can hold connections open; live updates stay open', async () => {
+  const net = require('net'), http = require('http'), t0 = Date.now(), limit = 15 * 1000 * 0.25;
+  const cookie = await s.cookie('Alice');
+  const live = await new Promise((ok, fail) => http.get({ port: s.port, path: '/events', headers: { Cookie: cookie } }, ok).on('error', fail));
+  let liveClosed = false;
+  live.on('close', () => (liveClosed = true)).resume();
+  const answer = await new Promise(resolve => {
+    const c = net.connect(s.port, '127.0.0.1', () => c.write('POST /login HTTP/1.1\r\nHost: x\r\nContent-Length: 500\r\n\r\n{"pass'));
+    let got = '';
+    c.on('data', d => (got += d));
+    c.on('close', () => resolve(got.split('\r\n')[0]));
+    c.setTimeout(limit * 4, () => { c.destroy(); resolve('still open'); });
+  });
+  const took = Date.now() - t0;
+  assert.equal(answer, 'HTTP/1.1 408 Request Timeout');
+  assert.ok(took >= limit * 0.9 && took < limit * 2, `closed after ${took} ms (limit ${limit})`);
+  assert.equal(liveClosed, false, 'live updates are a reply, not a request, so they carry on');
+  live.destroy();
+});

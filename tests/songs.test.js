@@ -328,6 +328,12 @@ test('downloadAhead in config.json: only the top songs of the queue are download
   assert.deepEqual(q.map(x => x.status), ['ready', 'ready', 'waiting'], 'the third waits until it\'s in the top two');
   await s.post('/remove', { id: q[0].id });
   await waitFor(() => inQueue(s, x => x.id === q[2].id && x.status === 'ready'), 5000, 'the third to download once it moved up');
+  const t = await start({ downloadAhead: 1 });
+  await t.post('/add', { url: yt('fail_perm01') });
+  await waitFor(() => inQueue(t, x => x.status === 'failed' && !x.retryAt), 5000, 'the first song to fail for good');
+  await t.post('/add', { url: yt('ahead_00005') });
+  await waitFor(async () => { const st = await t.state(); return st.current?.url === yt('ahead_00005') || st.queue.some(x => x.url === yt('ahead_00005') && x.status === 'ready'); },
+    5000, 'a song that can never download doesn\'t take a place in the top songs, so the one after it downloads');
 });
 
 test('delete (even mid-download) and undo; but not if someone has added the song again meanwhile', async () => {

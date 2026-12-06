@@ -98,7 +98,8 @@
     GIFs from KLIPY), so those see its IP address and which ones it asked for.
   - Over `https://`, browsers are told to always use it. If friends reach it over plain http from the
     internet, the log warns you.
-  - Wrong passwords and new nicknames are limited, and yt-dlp can only read YouTube.
+  - Wrong passwords and new nicknames are limited, and yt-dlp can only read YouTube. A request that isn't
+    finished within 15 seconds is closed, so nobody can tie Couchwave up by holding connections open.
   - On Linux and Mac, only the user running Couchwave can read `config.json` and `data/`.
 
 ## Server commands
