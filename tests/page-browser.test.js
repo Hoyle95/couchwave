@@ -131,6 +131,14 @@ describe('the page in a browser', { skip: missing || false, concurrency: AT_ONCE
       ['https://i.ytimg.com/vi/nolen000001/mqdefault.jpg', '', await at(600)],
     ], 'its length isn\'t known until it downloads, but when it starts is');
     assert.equal(await page.eval(`document.querySelectorAll('#queue .qeta use[href="#i-clock"]').length`), 3, 'each start time with the clock, like the history\'s');
+    const shown = sel => page.eval(`[...document.querySelectorAll('${sel}')].map(i => getComputedStyle(i).opacity === '1' ? 'picture' : i.previousElementSibling.querySelector('use').getAttribute('href'))`);
+    await page.waitFor(`[...document.querySelectorAll('.thumb')].every(i => i.complete)`, 5000, 'the pictures to fail (the test browser can\'t reach YouTube)');
+    assert.deepEqual(await shown('#queue .thumb'), ['#i-music', '#i-music', '#i-music'], 'a music note stands in while a picture loads or when it can\'t, never a broken picture');
+    assert.deepEqual(await shown('#history .thumb'), ['#i-music'], 'in the history too');
+    const picture = (w, h) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="${w}" height="${h}" fill="red"/></svg>`)}`;
+    await page.eval(`{ const [one, two] = document.querySelectorAll('#queue .thumb'); one.src = ${JSON.stringify(picture(320, 180))}; two.src = ${JSON.stringify(picture(120, 90))} }`);
+    await page.waitFor(`getComputedStyle(document.querySelector('#queue .thumb')).opacity === '1'`, 5000, 'the picture to fade in');
+    assert.deepEqual(await shown('#queue .thumb'), ['picture', '#i-music', '#i-music'], 'the picture covers the note once it\'s loaded; YouTube\'s small grey "no picture" image doesn\'t');
     const total = () => page.eval(`[...document.querySelectorAll('#queueTotal > span')].map(s => [s.querySelector('use').getAttribute('href'), s.textContent])`);
     assert.deepEqual(await total(), [['#i-hourglass', '5:00+']], 'the songs whose length is known (and a + for the rest), with an hourglass; no end time while one isn\'t known');
     await s.post('/remove', { id: 4 }, { as: 'Zed' });

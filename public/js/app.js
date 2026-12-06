@@ -58,7 +58,7 @@ async function pollOnce() {
       ${q.url ? `<button class="ghost copy" data-url="${esc(q.url)}" title="Copy the YouTube link" aria-label="Copy the YouTube link">${icon('copy')}</button>`
         : '<span class="copygap" aria-hidden="true"></span>'}
       <span class="qsong">
-        <span class="qthumb">${ytThumb(q.url) ? `<img src="${esc(ytThumbSmall(q.url))}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}${q.duration > 0 ? `<span class="qlen" title="How long it is">${fmt(q.duration)}</span>` : ''}</span>
+        <span class="qthumb">${icon('music')}${ytThumb(q.url) ? `<img class="thumb" src="${esc(ytThumbSmall(q.url))}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}${q.duration > 0 ? `<span class="qlen" title="How long it is">${fmt(q.duration)}</span>` : ''}</span>
         <span class="qtitle">${esc(q.title)}${byChannel(q)}${q.status === 'failed' && q.error ? `<small class="qerr">${esc(q.error)}</small>`
           : times.starts[i] ? `<small class="qeta" title="When it should start, if nothing is skipped">${icon('clock')}~${hhmm(times.starts[i])}</small>` : ''}</span>
       </span>

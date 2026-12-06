@@ -15,7 +15,7 @@
   songs) or just the one song. A song already queued or playing can't go in twice, and livestreams can't
   be played (a playlist's livestreams and premieres are left out). The queue holds up to 500 songs, and
   YouTube is read for at most 3 searches or playlists at a time (the rest wait their turn).
-- **What's coming up**: each song in the queue shows its picture, its length and roughly when it should
+- **What's coming up**: each song in the queue shows its picture (a music note until it has loaded, or if YouTube has none), its length and roughly when it should
   start, and the queue's header says how long the whole queue is and when it should end (if nothing is
   skipped; not while paused). A song's length shows as soon as YouTube says it: straight away for searches,
   playlists and the DJ's picks, once it has downloaded for a link.
