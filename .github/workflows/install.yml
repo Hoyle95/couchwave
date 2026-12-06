@@ -115,6 +115,14 @@ jobs:
           Set-Location $dir; node server.js --status
           Copy-Item config.json (Join-Path $env:TEMP 'config-before.json')
 
+      - name: Another program's start.cmd, which updating must leave alone
+        shell: powershell
+        run: |
+          $other = Join-Path $env:TEMP 'other-app'
+          New-Item -ItemType Directory -Force $other | Out-Null
+          Set-Content (Join-Path $other 'start.cmd') "@echo off`r`n:loop`r`nping -n 3 127.0.0.1 >nul`r`ngoto loop" -Encoding ASCII
+          Start-Process cmd.exe -ArgumentList '/c', (Join-Path $other 'start.cmd') -WindowStyle Hidden
+
       - name: Run it again, to update
         shell: powershell
         env:
@@ -127,6 +135,7 @@ jobs:
           $dir = Join-Path $HOME 'Couchwave'
           Invoke-WebRequest http://localhost:3001/manifest.json -UseBasicParsing | Out-Null
           if ((Get-Content (Join-Path $dir 'config.json') -Raw) -ne (Get-Content (Join-Path $env:TEMP 'config-before.json') -Raw)) { throw 'config.json changed' }
+          if (-not (Get-CimInstance Win32_Process -Filter "name='cmd.exe'" | Where-Object { $_.CommandLine -match 'other-app\\start\.cmd' })) { throw "updating stopped another program's start.cmd" }
           Set-Location $dir; node server.js --stop
           Start-Sleep -Seconds 8
           $still = $true

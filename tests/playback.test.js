@@ -25,7 +25,9 @@ test('pause, seek and play: for everyone, and in the log; everyone is told who p
   assert.equal((await s.state('Bob')).elapsed, 300, 'seeking past the end stops at the end');
   for (const t of [undefined, null, 'abc', '60'])
     assert.deepEqual([(await s.post('/seek', { t })).status, (await s.state('Bob')).elapsed], [400, 300], `no time (${JSON.stringify(t)}) is refused, rather than going back to the start`);
-  await s.post('/seek', { t: 60 });
+  const stale = await s.post('/seek', { t: 10, id: 999 });
+  assert.deepEqual([stale.status, (await s.state('Bob')).elapsed], [409, 300], 'a seek meant for a song that has since finished doesn\'t move this one');
+  await s.post('/seek', { t: 60, id: 1 });
   await s.post('/play');
   await sleep(600);
   st = await s.state('Bob');

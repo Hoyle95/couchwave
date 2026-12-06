@@ -32,7 +32,7 @@ test('--clear: the chat, Activity or played history, any or all of them, with Co
   let r = await s.command('--clear');
   assert.equal(r.status, 1);
   assert.match(r.stdout, /^Usage: node server\.js --clear <history \| activity \| chat \| all>/);
-  assert.match(r.stdout, /Now: 1 songs in the played history, \d+ lines in Activity, 1 chat messages\./, 'how much there is of each');
+  assert.match(r.stdout, /Now: 1 song in the played history, \d+ lines in Activity, 1 chat message\./, 'how much there is of each');
   assert.equal((await s.command('--clear', 'everything')).status, 1, 'only what it knows how to clear');
   const before = await s.state();
   r = await s.command('--clear', 'chat');
@@ -66,6 +66,12 @@ test('--clear: the chat, Activity or played history, any or all of them, with Co
   await s.stop();
   fs.writeFileSync(path.join(s.dir, 'data', 'running.json'), JSON.stringify({ pid: process.pid, port: s.port }));
   assert.match((await s.command('--status')).stdout, /isn't running/, 'a note left behind by a Couchwave that was killed is ignored');
+  const statePath = path.join(s.dir, 'data', 'state.json'), damaged = fs.readFileSync(statePath).subarray(0, 40);
+  fs.writeFileSync(statePath, damaged);
+  r = await s.command('--clear', 'chat');
+  assert.equal(r.status, 1, 'a state.json it can\'t read, with Couchwave off: ' + r.out);
+  assert.match(r.stdout, /Nothing was changed/);
+  assert.deepEqual(fs.readFileSync(statePath), damaged, 'the damaged file is left exactly as it was, so it can still be rescued');
 });
 
 test('--remove-song: by queue number, link or part of the name, straight away and without a vote, with Couchwave on or off', async () => {

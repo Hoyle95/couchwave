@@ -1,6 +1,6 @@
 # Getting started and setup
 
-You need **Node.js 18.15 or newer**, **yt-dlp** and **ffmpeg**. The one-line install sets all of it up for you.
+You need **Node.js 22 or newer**, **yt-dlp** and **ffmpeg**. The one-line install sets all of it up for you.
 
 - [Quick start](#quick-start)
 - [One-line install](#one-line-install)
@@ -106,7 +106,7 @@ delete the folder. On Linux, run `sudo systemctl disable --now couchwave`,
    ```sh
    sudo apt update
    sudo apt install -y nodejs ffmpeg python3 git curl unzip
-   node --version    # needs v18.15 or newer
+   node --version    # needs v22 or newer
    mkdir -p ~/.local/bin
    curl -L https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp -o ~/.local/bin/yt-dlp
    chmod +x ~/.local/bin/yt-dlp
@@ -114,9 +114,9 @@ delete the folder. On Linux, run `sudo systemctl disable --now couchwave`,
    ```
 
    yt-dlp is installed from its own release rather than `apt` so that Couchwave can keep it up to date
-   (YouTube changes often, and old versions stop working). If `node --version` is older than 18.15, install a
-   newer Node from [nodejs.org](https://nodejs.org/en/download). On other distros, install the same
-   things with your package manager.
+   (YouTube changes often, and old versions stop working). If `node --version` is older than 22 (yt-dlp
+   needs it for YouTube), install a newer Node from [nodejs.org](https://nodejs.org/en/download). On other
+   distros, install the same things with your package manager.
 
 2. Get Couchwave (the latest release) and start it:
 
@@ -198,6 +198,7 @@ itself when you save it; otherwise, restart it. A setting missing from an older 
   3 by default; any number works, like `1.5` (an hour and a half) or `0.25` (15 minutes).
 - `downloadAhead`: how many songs at the top of the queue are downloaded ahead of time, so they play
   without waiting. 20 by default. The rest download as they move up, so a long playlist doesn't fill the disk.
+  Songs that can never download (deleted or private videos) don't count.
 - `downloadsAtOnce`: how many of those download at the same time. 3 by default. Fewer is gentler on a
   slow connection.
 - `public`: see below. Keep it `false`.

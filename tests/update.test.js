@@ -115,6 +115,11 @@ describe('updating', { concurrency: AT_ONCE }, () => {
     assert.equal(f.version(), OLD);
     assert.ok(!fs.existsSync(path.join(f.dir, 'NEW-IN-9.9.9.txt')));
     assert.ok(!fs.existsSync(path.join(f.dir, 'data', 'update', 'previous')), 'nothing was swapped');
+    fs.mkdirSync(path.join(f.dir, 'NEW-IN-9.9.9.txt'));
+    r = await f.update(await github(release(NEW)));
+    assert.equal(r.status, 1, r.out);
+    assert.match(r.out, /Couldn't keep a copy of the old files \(.+\), so v9\.9\.9 wasn't installed\. Nothing was changed\./, 'when the old files can\'t be copied first');
+    assert.equal(f.version(), OLD);
   });
 
   test('a copy of the git repository: says to use git pull', async () => {
