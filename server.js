@@ -1,5 +1,5 @@
 // ---------- Couchwave ----------
-const VERSION = '0.5.2-beta';
+const VERSION = '0.5.3-beta';
 require('./lib/common').VERSION = VERSION;
 
 // ---------- Commands for whoever runs it, or the server ----------
