@@ -4,6 +4,10 @@ Changes to Couchwave, newest first. "Unreleased" is what's been added since the 
 
 ## Unreleased
 
+### Changed
+
+- The page's footer credits the designer only, without naming the AI model used.
+
 ### Fixed
 
 - **A song's picture never shows as a broken image.** A music note stands in while it loads from YouTube, and

@@ -48,7 +48,7 @@ Ideas, bugs, or just saying hi: join our [Discord](https://discord.com/invite/pN
 
 ## Credits
 
-- Designed by [Matt Hoyle](https://matthoyle.me/) using Claude Opus 5.5.
+- Designed by [Matt Hoyle](https://matthoyle.me/), built with Claude Opus 5.5, and reviewed by many other AI models. 
 - The screenshots show [Big Buck Bunny](https://peach.blender.org/) and other
   [Blender open movies](https://studio.blender.org/films/), © Blender Foundation, under the
   Creative Commons Attribution licence (CC BY).
