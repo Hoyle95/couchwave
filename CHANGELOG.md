@@ -4,6 +4,17 @@ Changes to Couchwave, newest first. "Unreleased" is what's been added since the 
 
 ## Unreleased
 
+Nothing yet.
+
+## v0.5.3 beta (2026-12-06)
+
+A round of fixes: songs download more reliably, nicknames can't be faked with lookalike letters, the Windows
+install is safer when updating, and Couchwave now needs Node.js 22 or newer, as yt-dlp does for YouTube.
+**Download `couchwave-v0.5.3-beta.zip`** from the release (not "Source code").
+**Updating?** Double-click `update.cmd` on Windows, or run `node server.js --update` (in Docker, pull the new
+image): settings, data and logins are kept. If `node --version` is older than 22, run the one-line install
+again first: it gets a newer Node.js and keeps everything.
+
 ### Changed
 
 - **Couchwave needs Node.js 22 or newer** (it was 18.15), because yt-dlp needs it to solve YouTube's challenges.
