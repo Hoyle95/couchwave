@@ -30,7 +30,7 @@ test('a link: queued, downloaded, and its real title and channel (in any languag
     'UTF-8 comes through right, a title can hold anything, a video without a channel has none, and YouTube\'s " - Topic" is dropped');
 });
 
-test('yt-dlp is only ever allowed to read YouTube: for links, searches and playlists alike', async () => {
+test('yt-dlp is only ever allowed to read YouTube, and solves YouTube\'s challenges with the Node.js Couchwave runs on: for links, searches and playlists alike', async () => {
   const s = await start();
   await s.post('/add', { url: yt('okay_000003') });
   await s.post('/add', { url: 'some song' });
@@ -38,6 +38,9 @@ test('yt-dlp is only ever allowed to read YouTube: for links, searches and playl
   const sites = path.join(s.dir, 'yt-dlp-sites.log'), lines = () => { try { return fs.readFileSync(sites, 'utf8').trim().split('\n'); } catch { return []; } };
   await waitFor(() => lines().some(l => l.startsWith('download')) && lines().filter(l => l.startsWith('list')).length >= 2, 5000, 'a download, a search and a playlist');
   assert.deepEqual([...new Set(lines().map(l => l.split(' ')[1]))], ['youtube.*']);
+  const runtimes = fs.readFileSync(path.join(s.dir, 'yt-dlp-js.log'), 'utf8').trim().split('\n');
+  assert.equal(runtimes.length, lines().length, 'every run of yt-dlp gets it');
+  assert.ok(runtimes.every(r => r === `node:${process.execPath}`), `node with its full path, so no other JavaScript runtime is needed (${[...new Set(runtimes)]})`);
 });
 
 test('a song\'s length is known in the queue before it downloads, when YouTube said it (searches and playlists)', async () => {
@@ -427,7 +430,8 @@ test('every kind of YouTube link is stored as one standard link, and a song alre
   for (const [link, id] of [['https://youtu.be/link_000001?si=abc', 'link_000001'], ['https://www.youtube.com/shorts/link_000002', 'link_000002'],
     ['https://music.youtube.com/watch?v=link_000003&feature=share', 'link_000003'], ['https://m.youtube.com/watch?feature=x&v=link_000004', 'link_000004'],
     ['https://youtube.com/shorts/link_000005?si=Ab12Cd34', 'link_000005'], ['https://youtu.be/link_000006?si=Ab12Cd34&t=42', 'link_000006'],
-    ['Https://WWW.YouTube.com/watch?v=link_00000A', 'link_00000A']]) {
+    ['Https://WWW.YouTube.com/watch?v=link_00000A', 'link_00000A'], ['youtube.com/watch?v=link_00000B', 'link_00000B'], ['www.youtube.com/watch?v=link_00000C', 'link_00000C'],
+    ['youtu.be/link_00000D', 'link_00000D']]) {
     assert.equal((await s.post('/add', { url: link })).status, 204, link);
     assert.ok(await inQueue(s, q => q.url === yt(id)), `${link} is stored as ${yt(id)}`);
   }
@@ -442,7 +446,7 @@ test('every kind of YouTube link is stored as one standard link, and a song alre
   const downloading = await s.post('/add', { url: 'https://youtu.be/slow_000009' });
   assert.equal(downloading.status, 409);
   assert.equal(downloading.text, 'That song is already in the queue', 'still downloading, so no title yet');
-  assert.equal((await s.state()).queue.length, 8);
+  assert.equal((await s.state()).queue.length, 11);
 });
 
 test('adding songs has a speed limit: 10 a minute each, then a polite refusal (others can still add)', async () => {

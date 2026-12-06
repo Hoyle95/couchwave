@@ -23,6 +23,8 @@ test('pause, seek and play: for everyone, and in the log; everyone is told who p
   assert.equal((await s.state('Bob')).elapsed, 125);
   await s.post('/seek', { t: 99999 });
   assert.equal((await s.state('Bob')).elapsed, 300, 'seeking past the end stops at the end');
+  for (const t of [undefined, null, 'abc', '60'])
+    assert.deepEqual([(await s.post('/seek', { t })).status, (await s.state('Bob')).elapsed], [400, 300], `no time (${JSON.stringify(t)}) is refused, rather than going back to the start`);
   await s.post('/seek', { t: 60 });
   await s.post('/play');
   await sleep(600);

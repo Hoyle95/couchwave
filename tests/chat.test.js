@@ -11,6 +11,7 @@ test('messages: kept as typed (the page escapes them), trimmed, capped, empty on
   const s = await start();
   await s.post('/chat', { text: '  hey <b>all</b>  ' }, { as: 'Bob' });
   await s.post('/chat', { text: '    ' }, { as: 'Bob' });
+  for (const text of ['​', '\u0000', ' ⁠　 ', 12345, { a: 1 }]) assert.equal((await s.post('/chat', { text }, { as: 'Bob' })).status, 204, JSON.stringify(text));
   await s.post('/chat', { text: 'x'.repeat(600) }, { as: 'Bob' });
   const chat = (await s.state()).chat;
   assert.deepEqual(chat.map(m => [m.by, m.text.length > 20 ? m.text.length : m.text]), [['Bob', 'hey <b>all</b>'], ['Bob', 500]]);

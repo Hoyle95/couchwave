@@ -59,6 +59,7 @@
 - **Your own nickname** with its own password, so nobody can join as you. Use it on as many devices as you
   like, at the same time; logging out only logs out that one. A login lasts a year from when you last used
   it, and wrong passwords are limited (for each visitor and each nickname), so nobody can sit there guessing.
+  A new nickname can't look like one that's taken, such as "Alice" spelt with Cyrillic letters.
 
 **Watching**
 
