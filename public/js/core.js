@@ -18,6 +18,9 @@ function stickToBottom(el) {
   return stick;
 }
 const icon = name => `<svg><use href="#i-${name}"/></svg>`;
+
+// ---------- Thumbnails ----------
+document.addEventListener('load', e => { if (e.target.classList?.contains('thumb')) e.target.classList.toggle('loaded', e.target.naturalWidth > 120); }, true);
 const byChannel = song => (song.channel ? ` <span class="chan">by ${esc(song.channel)}</span>` : '');
 
 // ---------- Notices ----------

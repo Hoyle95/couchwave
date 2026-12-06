@@ -4,7 +4,10 @@ Changes to Couchwave, newest first. "Unreleased" is what's been added since the 
 
 ## Unreleased
 
-Nothing yet.
+### Fixed
+
+- **A song's picture never shows as a broken image.** A music note stands in while it loads from YouTube, and
+  stays if YouTube has no picture for it, in the queue and the history.
 
 ## v0.5.3 beta (2026-12-06)
 

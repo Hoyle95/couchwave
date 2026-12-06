@@ -239,8 +239,12 @@ input[type=range]:hover::-webkit-slider-thumb { transform: scale(1.2); }
 }
 .num { width: 22px; text-align: center; color: var(--muted); font-variant-numeric: tabular-nums; font-weight: 600; }
 .qsong { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; }
-.qthumb { position: relative; flex: none; width: 80px; aspect-ratio: 16 / 9; border-radius: 6px; overflow: hidden; background: var(--surface); }
+.qthumb { position: relative; flex: none; width: 80px; aspect-ratio: 16 / 9; border-radius: 6px; overflow: hidden; background: color-mix(in srgb, var(--muted) 14%, transparent); }
 .qthumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+/* A music note stands in for the picture until YouTube's has loaded, and stays if it never does. */
+.qthumb > svg, #history a > svg { position: absolute; inset: 0; margin: auto; width: 40%; height: 40%; color: var(--muted); opacity: .5; }
+.thumb { position: relative; opacity: 0; transition: opacity .2s; }
+.thumb.loaded { opacity: 1; }
 .qlen { position: absolute; right: 3px; bottom: 3px; padding: 0 4px; border-radius: 3px; background: rgba(0, 0, 0, .75); color: #fff; font-size: 10px; font-weight: 600; line-height: 15px; font-variant-numeric: tabular-nums; }
 .qtitle { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 500; }
 .qeta svg { width: 12px; height: 12px; flex: none; }
@@ -266,7 +270,7 @@ input[type=range]:hover::-webkit-slider-thumb { transform: scale(1.2); }
 #history li.empty { flex: 1; color: var(--muted); font-size: 14px; }
 #history .hthumb { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 10px; background: var(--surface2); }
 #history a:hover .hthumb { filter: brightness(1.1); }
-#history a { position: relative; display: block; }
+#history a { position: relative; display: block; border-radius: 10px; background: var(--surface2); }
 #history .hlen { position: absolute; right: 6px; bottom: 6px; padding: 1px 5px; border-radius: 4px; background: rgba(0, 0, 0, .75); color: #fff; font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; }
 #history .htitle { margin-top: 2px; font-size: 13px; font-weight: 600; line-height: 1.3; min-height: calc(3 * 1.3em); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
 #history .hmeta { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); min-width: 0; }
