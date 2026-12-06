@@ -4,7 +4,10 @@ Changes to Couchwave, newest first. "Unreleased" is what's been added since the 
 
 ## Unreleased
 
-Nothing yet.
+### Fixed
+
+- **The join screen has one scrollbar, not two.** The room page behind it no longer scrolls, so on a short
+  window only the join screen itself scrolls, and only when it doesn't fit.
 
 ## v0.5.2 beta (2026-12-01)
 

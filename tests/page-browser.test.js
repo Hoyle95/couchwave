@@ -30,6 +30,10 @@ describe('the page in a browser', { skip: missing || false, concurrency: AT_ONCE
     const s = await start();
     const page = await open(s);
     await page.waitFor(`!document.getElementById('join').hidden`, 5000, 'the join screen');
+    const scrolls = () => page.eval(`getComputedStyle(document.documentElement).overflowY !== 'hidden' && document.documentElement.scrollHeight > innerHeight`);
+    await page.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 600, deviceScaleFactor: 1, mobile: false });
+    assert.equal(await scrolls(), false, 'the page behind the join screen never scrolls, so there is only the join screen\'s own scrollbar');
+    await page.send('Emulation.clearDeviceMetricsOverride');
     const home = (await s.get('/room', { cookie: '' })).json.home;
     assert.equal(await page.visible('#hostTip'), home.length > 0, 'on the computer running Couchwave, the addresses for friends at home (if it has one)');
     if (home.length) assert.match(await page.text('#hostTip'), new RegExp(`Friends at home can join at ${home[0].replace(/\./g, '\\.')}.*with the room password`));
@@ -42,6 +46,9 @@ describe('the page in a browser', { skip: missing || false, concurrency: AT_ONCE
     await page.submit('#joinForm');
     await page.waitFor(`document.getElementById('join').hidden && document.getElementById('me').textContent === 'Alice'`, 5000, 'to be in');
     await page.waitFor(`/^v\\d+\\.\\d+\\.\\d+/.test(document.getElementById('version').textContent)`, 5000, 'the version');
+    await page.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 600, deviceScaleFactor: 1, mobile: false });
+    assert.equal(await scrolls(), true, 'once in, the room page scrolls as usual');
+    await page.send('Emulation.clearDeviceMetricsOverride');
     assert.ok(await page.eval(`document.getElementById('meAvatar').textContent.length > 0`), 'a profile picture');
     assert.equal(await page.visible('#gifBtn'), false);
     assert.deepEqual((await s.state('Bob')).users.sort(), ['Alice', 'Bob'], 'online for everyone');
