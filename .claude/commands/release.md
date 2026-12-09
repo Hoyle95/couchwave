@@ -11,7 +11,7 @@ version; only fixes: a patch) and ask.
 
 - On `main`, nothing uncommitted, `main` the same as `origin/main` (`git status -sb`).
 - The latest **Tests** run on GitHub passed on Linux and Windows (`gh run list --workflow Tests --limit 1`).
-- The tests pass here (the command is in AGENTS.md, under Tests).
+- The tests pass here (the command is in CLAUDE.md, under Tests).
 - `## Unreleased` in CHANGELOG.md has entries. Read them, and anything not yet released in the docs.
 
 ## 2. Set the version
