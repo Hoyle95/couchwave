@@ -44,7 +44,7 @@ the [setup guide](docs/INSTALL.md#one-line-install). Running Docker on a NAS or 
 
 ## Feedback
 
-Ideas, bugs, or just saying hi: join our [Discord](https://discord.com/invite/pNtyzNkch6) or [open an issue](https://github.com/Hoyle95/couchwave/issues).
+Ideas or bugs: [open an issue](https://github.com/Hoyle95/couchwave/issues).
 
 ## Credits
 
