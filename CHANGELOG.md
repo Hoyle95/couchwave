@@ -7,6 +7,9 @@ Changes to Couchwave, newest first. "Unreleased" is what's been added since the 
 ### Changed
 
 - The page's footer credits the designer only, without naming the AI model used.
+- **Couchwave no longer counts servers.** The daily message you could switch on with `countMe` is gone, and so is
+  the installer's question about it. Everything it collected is deleted. If `countMe` is in your config.json you
+  can take it out, but leaving it there does no harm.
 
 ### Fixed
 
@@ -143,8 +146,7 @@ stays off unless you add `"countMe": true` to config.json.
 - **You can let Couchwave count your server**, so its maker knows roughly how many are running. It's off
   unless you say yes: a new one-line install asks once (type `y` or `n`), or set `"countMe": true` in
   config.json. Once a day it sends just the Couchwave version, the operating system, the CPU type and whether
-  it's in Docker: nothing about you, your room or your friends, and no IP address is kept. Details in
-  [Counting servers](docs/INSTALL.md#counting-servers).
+  it's in Docker: nothing about you, your room or your friends, and no IP address is kept.
 
 ## v0.5.0 beta (2026-11-23)
 
