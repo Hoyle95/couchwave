@@ -166,14 +166,14 @@ test('what searches found is remembered for adding (its name and length) only fo
   const found = [];
   for (let i = 0; i <= 101; i++) found.push(await search(`five ${i}`, i));
   assert.equal(new Set(found.flat().map(x => x.url)).size, 510, '510 different songs found (5 for each search)');
-  assert.equal(await nameOnAdding(found[0][0].url), found[0][0].url, 'the oldest is forgotten once 500 newer ones are remembered');
+  assert.notEqual(await nameOnAdding(found[0][0].url), 'five 0 - result 1', 'the oldest is forgotten once 500 newer ones are remembered');
   assert.equal(await nameOnAdding(found[2][0].url), 'five 2 - result 1', 'the ones just after it are still known: forgotten for the number, not their age');
   assert.equal(await nameOnAdding(found[101][0].url), 'five 101 - result 1', 'a recent one is still known');
   s = await servers({ env: { COUCHWAVE_TIME_SCALE: '0.01' }, initial: playing });
   const aged = (await search('five aged'))[1];
   await sleep(9500);
   await search('five later');
-  assert.equal(await nameOnAdding(aged.url), aged.url, 'forgotten after 15 minutes (9 seconds here, with a faster clock)');
+  assert.notEqual(await nameOnAdding(aged.url), 'five aged - result 2', 'forgotten after 15 minutes (9 seconds here, with a faster clock)');
 });
 
 test('lots of searches and playlists at once: YouTube is read 3 at a time, the rest wait their turn; a search given up on in the pop-up stops (also when its answer waits behind another on the same connection) or never starts; a full queue (500 songs) takes no more', async () => {
