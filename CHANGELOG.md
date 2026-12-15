@@ -4,6 +4,17 @@ Changes to Couchwave, newest first. "Unreleased" is what's been added since the 
 
 ## Unreleased
 
+Nothing yet.
+
+## v0.6.0 beta (2026-12-15)
+
+Typing a song name now shows what YouTube found so you can pick, and Couchwave counts no servers any more.
+Also: links to someone's own YouTube lists are refused, searching waits when YouTube asks it to slow down,
+the DJ rests when the room is empty, and saving on Windows is more reliable.
+**Download `couchwave-v0.6.0-beta.zip`** from the release (not "Source code").
+**Updating?** Double-click `update.cmd` on Windows, or run `node server.js --update` (in Docker, pull the new
+image): settings, data and logins are kept.
+
 ### Added
 
 - **Typing a song name shows what YouTube found, and you pick.** Up to 5 songs, with their picture, channel and
@@ -59,6 +70,7 @@ Changes to Couchwave, newest first. "Unreleased" is what's been added since the 
   the account that runs Couchwave, not for the administrator whose password you type.
 - Couchwave starts on systems that don't let it read the computer's network addresses.
 - Songs start with fewer requests to the server.
+- A hand edit to `data/accounts.json` made a moment after Couchwave saved it is no longer missed on Windows.
 
 ## v0.5.3 beta (2026-12-06)
 
