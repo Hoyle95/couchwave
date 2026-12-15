@@ -56,7 +56,8 @@ It does what the step-by-step guides below do, with good defaults:
   program uses port 3000, a new install takes the next free one (3001, 3002…).
 
 On Windows it asks for administrator rights once (for starting with the PC and the firewall rule); on Linux
-it asks for your password for `sudo`. **To update**, double-click `update.cmd` (Windows) or run
+it asks for your password for `sudo`. Run it as the user Couchwave should run as: run as root, Couchwave runs as root too, and the
+installer says so at the end. **To update**, double-click `update.cmd` (Windows) or run
 `node server.js --update` in the Couchwave folder (see [Updating](#updating)), or run the same line again. Either
 way your `config.json` and `data/` are kept.
 
@@ -218,7 +219,10 @@ itself when you save it; otherwise, restart it. A setting missing from an older 
     `"brave"`, `"opera"`, `"vivaldi"`, `"whale"`, `"chromium"` or `"safari"`. On Windows, Chrome and Edge's cookies
     usually can't be read; Firefox or a cookies file work.
 
-  Use a spare Google account, not your main one: YouTube can block an account it thinks is a bot.
+  Use a spare Google account, not your main one: YouTube can block an account it thinks is a bot. There is a
+  second reason: everyone in the room can then play anything that account can see. Couchwave refuses links to
+  an account's own lists (Watch Later, liked videos, history, subscriptions), but not, say, a private video
+  that was shared with it.
 - `klipyKey`: your own KLIPY key, which turns on GIFs in the chat. Without it there's no GIF button. See
   [GIFs in the chat](#gifs-in-the-chat).
 - `gifFilter`: how strict KLIPY is about what GIFs show up: `"off"`, `"low"`, `"medium"` (the default) or

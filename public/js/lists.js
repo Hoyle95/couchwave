@@ -92,7 +92,7 @@ async function add(e) {
   if (adding || !typed || !$('findModal').hidden) return;
   let playlist = false, link = typed;
   if (!/^(https?:\/\/|((www|m|music)\.)?(youtube\.com|youtu\.be)\/)/i.test(typed)) return addPicked(typed, await chooseSong(typed));
-  if (/^https?:\/\//i.test(link) && /[?&]list=/.test(link)) {
+  if (/^https?:\/\//i.test(link) && /[?&]list=/.test(link) && !/[?&]list=(?:WL|LL|LM)(?:[&#]|$)/.test(link)) {
     const choice = await askPlaylist(/[?&]v=|youtu\.be\/[\w-]{11}/.test(link));
     if (!choice) return;
     playlist = choice === 'all';

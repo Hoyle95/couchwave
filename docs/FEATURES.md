@@ -13,8 +13,10 @@
   and pick from what YouTube finds (up to 5, the best match first): click one or more, then Add to queue, or double-click one. People take turns, so one person's big playlist
   doesn't keep everyone else waiting. A playlist link asks whether to add the whole playlist (up to 100
   songs) or just the one song. A song already queued or playing can't go in twice, and livestreams can't
-  be played (a playlist's livestreams and premieres are left out). The queue holds up to 500 songs, and
-  YouTube is read for at most 3 searches or playlists at a time (the rest wait their turn).
+  be played (a playlist's livestreams and premieres are left out). Links to someone's own lists (Watch Later,
+  liked videos, history) are refused; a song played from your Watch Later is added on its own. The queue holds up to 500 songs, and
+  YouTube is read for at most 3 searches or playlists at a time (the rest wait their turn). When YouTube asks
+  Couchwave to slow down, searching waits too, and the pop-up says for about how long.
 - **What's coming up**: each song in the queue shows its picture (a music note until it has loaded, or if YouTube has none), its length and roughly when it should
   start, and the queue's header says how long the whole queue is and when it should end (if nothing is
   skipped; not while paused). A song's length shows as soon as YouTube says it: straight away for searches,
@@ -47,7 +49,8 @@
 **Together**
 
 - **Chat and emoji reactions** that float over the video, all instant. Chatting, adding songs, pausing,
-  voting, reactions and changing your look have a speed limit, so nobody can flood the room.
+  voting, reactions and changing your look have a speed limit, so nobody can flood the room (adding: 30 songs a
+  minute each; searching: 10 a minute).
 - **GIFs in the chat**, searched from [KLIPY](https://klipy.com), with trending ones first, once you add your
   own free KLIPY key (see [GIFs in the chat](INSTALL.md#gifs-in-the-chat)).
 - **Who's online** (anyone with the page open, even in a background tab), and an **Activity log** of who

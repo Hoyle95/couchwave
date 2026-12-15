@@ -71,6 +71,14 @@ if (args.includes('--flat-playlist')) {
       row('plist_00003', '120', 'Playlist song 3', 'Test Playlist');
       row('plist_00004', '130', 'Playlist song 4', 'Test Playlist');
       row('plist_long1', '14400', 'Playlist song 5 (4 hours)', 'Test Playlist');
+    } else if (q.startsWith('ratelimit')) {
+      console.error('ERROR: [youtube:search] HTTP Error 429: Too Many Requests');
+      process.exit(1);
+    } else if (q.startsWith('five')) {
+      for (let k = 1; k <= 5; k++) row((k + q.replace(/\W/g, '') + '0000000000').slice(0, 11), '200', `${q} - result ${k}`);
+    } else if (q.startsWith('toolong')) {
+      row('toolong0001', '14400', `${q} (4 hours)`);
+      row('toolong0002', 'NA', `${q} (live)`, 'NA', 'is_live');
     } else if (q === 'a-ha Take On Me') {
       row('aha_sun0001', '254', 'a-ha - The Sun Always Shines on T.V. (Official Video)');
       row('aha_take001', '244', 'a-ha - Take On Me (Official Video) [4K]');
@@ -82,7 +90,7 @@ if (args.includes('--flat-playlist')) {
       row(id('2'), '200', `${q} - second result`);
     }
     process.exit(0);
-  }, /slow/.test(q) ? 1500 : 0);
+  }, /stuck/.test(q) ? 20000 : /slow/.test(q) ? 1500 : 0);
 } else {
   const template = args[args.indexOf('-o') + 1];
   if (/%/.test(template.replace(/%%/g, ''))) { console.error('ERROR: invalid output template'); process.exit(1); }

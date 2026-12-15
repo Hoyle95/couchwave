@@ -131,3 +131,6 @@ if grep -q "'--update'" "$DIR/server.js"; then echo "  To update later: cd $DIR 
 else echo "  Run the same line again any time to update."; fi
 echo "  To let friends in from the internet, see"
 echo "  https://github.com/Hoyle95/couchwave/blob/main/docs/INSTALL.md#letting-friends-in"
+if [ "$(id -u)" -eq 0 ]; then
+  printf '\n\033[33m%s\033[0m\n' "Note: you ran this as root, so Couchwave runs as root too. It works, but it's safer as an ordinary user, because Couchwave handles files from the internet. To change: make a user (adduser couchwave), log in as it, and run the same line again."
+fi
