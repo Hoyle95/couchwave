@@ -1,7 +1,7 @@
 // ---------- Adding, downloading and removing songs ----------
 const { test, describe, after } = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('fs'), path = require('path'), http = require('http');
+const fs = require('fs'), path = require('path'), http = require('http'), net = require('net');
 const { testServers, song, yt, waitFor, sleep, secs, AT_ONCE } = require('./helpers');
 
 const servers = testServers({ after });
@@ -173,7 +173,7 @@ test('what searches found is remembered for adding (its name and length) only fo
   assert.equal(await nameOnAdding(aged.url), aged.url, 'forgotten after 15 minutes (9 seconds here, with a faster clock)');
 });
 
-test('lots of searches and playlists at once: YouTube is read 3 at a time, the rest wait their turn; a search given up on in the pop-up stops (or never starts); a full queue (500 songs) takes no more', async () => {
+test('lots of searches and playlists at once: YouTube is read 3 at a time, the rest wait their turn; a search given up on in the pop-up stops (also when its answer waits behind another on the same connection) or never starts; a full queue (500 songs) takes no more', async () => {
   const s = await start();
   const cookie = await s.cookie('Alice');
   const giveUp = (q, after) => new Promise(done => {
@@ -185,8 +185,14 @@ test('lots of searches and playlists at once: YouTube is read 3 at a time, the r
   const reads = () => { try { return fs.readFileSync(path.join(s.dir, 'list-reads.log'), 'utf8').trim().split('\n').map(Number); } catch { return []; } };
   await giveUp('stuck given up', 300);
   const alive = pid => { try { process.kill(pid, 0); return true; } catch { return false; } };
-  await waitFor(() => !fs.readdirSync(s.dir).some(f => f.startsWith('reading-') && alive(Number(f.slice(8)))), 5000,
-    'the search to stop once the pop-up is closed (left alone, it would take 20 seconds)');
+  const searching = () => fs.readdirSync(s.dir).filter(f => f.startsWith('reading-') && alive(Number(f.slice(8)))).length;
+  await waitFor(() => !searching(), 5000, 'the search to stop once the pop-up is closed (left alone, it would take 20 seconds)');
+  const ask = q => `POST /search HTTP/1.1\r\nHost: 127.0.0.1\r\nCookie: ${cookie}\r\nContent-Length: ${Buffer.byteLength(JSON.stringify({ q }))}\r\n\r\n${JSON.stringify({ q })}`;
+  const both = net.connect(s.port, '127.0.0.1').on('error', () => {});
+  both.write(ask('stuck ahead') + ask('stuck behind'));
+  await waitFor(() => searching() === 2, 5000, 'two searches asked for on one connection, the second answered only after the first');
+  both.destroy();
+  await waitFor(() => !searching(), 5000, 'both to stop, also the one whose answer was still waiting for the connection');
   const bobs = s.post('/search', { q: 'slow same song' }, { as: 'Bob' });
   await giveUp('slow same song', 300);
   const bob = await bobs;
@@ -195,7 +201,7 @@ test('lots of searches and playlists at once: YouTube is read 3 at a time, the r
   await giveUp('slow never started', 100);
   await waitFor(async () => (await s.state()).queue.every(x => x.status !== 'searching'), 10000, 'all seven searches');
   await sleep(500);
-  const already = reads().slice(3);
+  const already = reads().slice(5);
   assert.equal(already.length, 7, 'the one given up on while it waited its turn never read YouTube');
   assert.ok(Math.max(...already) <= 2, `at most 3 at once (how many were already reading as each started: ${already})`);
   const full = await servers({ initial: { ...playing, queue: Array.from({ length: 499 }, (_, i) => ({ id: i + 2, url: yt(`full_${String(i).padStart(6, '0')}`), title: `Queued ${i}`, by: 'Bob', status: 'failed', error: 'Unavailable' })) } });
