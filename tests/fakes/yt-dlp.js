@@ -35,7 +35,10 @@ if (args.includes('--flat-playlist')) {
   setTimeout(() => {
     const mix = /[?&]list=RD([\w-]{11})/.exec(target);
     if (mix) fs.appendFileSync('mix-requests.log', `${mix[1]}\t${Date.now()}\n`);
-    if (mix && mix[1].startsWith('nomx')) {
+    if (mix && mix[1].startsWith('rate')) {
+      console.error('ERROR: [youtube:tab] HTTP Error 429: Too Many Requests');
+      process.exit(1);
+    } else if (mix && mix[1].startsWith('nomx')) {
       console.error(`WARNING: [youtube:tab] Unable to recognize playlist. Downloading just video ${mix[1]}`);
       row(mix[1], '30', `Not music ${mix[1]}`);
     } else if (mix && mix[1].startsWith('many')) {
@@ -101,6 +104,8 @@ if (args.includes('--flat-playlist')) {
     if (id.startsWith('fail_perm')) { console.error(`ERROR: [youtube] ${id}: Video unavailable`); process.exit(1); }
     if (id.startsWith('fail_sign')) { console.error(`ERROR: [youtube] ${id}: Please sign in. This helps protect our community. Use --cookies-from-browser or --cookies for the authentication.`); process.exit(1); }
     if (id.startsWith('fail_temp')) { console.error('ERROR: unable to download video data: HTTP Error 403: Forbidden'); process.exit(1); }
+    if (id.startsWith('fail_503')) { console.error('ERROR: unable to download video data: HTTP Error 503: Service Unavailable'); process.exit(1); }
+    if (id.startsWith('fail_format')) { console.error(`ERROR: [youtube] ${id}: Requested format is not available. Use --list-formats for a list of available formats`); process.exit(1); }
     if (id.startsWith('fail_rate')) { console.error('ERROR: unable to download video data: HTTP Error 429: Too Many Requests'); process.exit(1); }
     if (id.startsWith('fail_age')) { console.error(`ERROR: [youtube] ${id}: Sign in to confirm your age. This video may be inappropriate for some users.`); process.exit(1); }
     if (id.startsWith('fail_priv')) { console.error(`ERROR: [youtube] ${id}: Private video. Sign in if you've been granted access to this video`); process.exit(1); }

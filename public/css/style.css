@@ -150,6 +150,12 @@ header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify
 
 /* ---------- Add form ---------- */
 #addForm { display: flex; gap: 8px; }
+#url.invite:placeholder-shown {
+  background: linear-gradient(105deg, transparent 35%, color-mix(in srgb, var(--accent) 28%, transparent) 45%, color-mix(in srgb, var(--accent2) 28%, transparent) 55%, transparent 65%) var(--surface2) no-repeat;
+  background-size: 300% 100%; animation: invite 2.8s ease-in-out infinite;
+}
+@keyframes invite { 0% { background-position: 100% 0; } 60%, 100% { background-position: 0 0; } }
+@media (prefers-reduced-motion: reduce) { #url.invite:placeholder-shown { animation: none; border-color: var(--accent); } }
 
 /* ---------- Player ---------- */
 .player { position: relative; margin-top: 14px; border-radius: 12px; overflow: hidden; background: #000; aspect-ratio: 16 / 9; }
@@ -409,6 +415,14 @@ body.fs #chat, body.fs #log { flex: 1 1 0; height: auto; }
 .modal-card p { margin: 0 0 14px; }
 .modal-btns { display: flex; flex-wrap: wrap; gap: 8px; }
 .modal-btns .iconbtn { margin-left: auto; padding: 11px 14px; }
+.find-card { max-width: 520px; max-height: 100%; overflow-y: auto; }
+#findList { display: grid; gap: 4px; margin-bottom: 12px; }
+.find { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px; border: 0; border-radius: 10px; background: none; color: var(--fg); font: inherit; text-align: left; cursor: pointer; }
+.find:hover:not(:disabled), .find:focus-visible { background: color-mix(in srgb, var(--muted) 16%, transparent); }
+.find:disabled { opacity: .55; cursor: default; }
+.find .qthumb { width: 96px; }
+.findText { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 500; }
+.findText small { display: block; margin-top: 2px; color: var(--muted); font-weight: 400; }
 .modal-note { font-size: 13px; margin: 14px 0 0 !important; }
 #copyText { width: 100%; margin-bottom: 14px; font-size: 14px; }
 

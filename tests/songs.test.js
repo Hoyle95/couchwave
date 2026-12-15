@@ -204,7 +204,7 @@ test('a download that fails says why; YouTube\'s hiccups are retried by themselv
   const cases = [
     ['fail_perm01', 'Unavailable', false], ['fail_priv01', 'Private video', false], ['fail_age001', 'Age-restricted', false],
     ['fail_memb01', 'Members only', false], ['live_000001', 'Livestreams aren\'t supported', false],
-    ['fail_temp01', 'Blocked by YouTube (403)', true],
+    ['fail_temp01', 'Blocked by YouTube (403)', true], ['fail_503001', 'YouTube had a problem (503)', true], ['fail_format', 'YouTube didn\'t offer the video', true],
   ];
   for (const [id] of cases) await s.post('/add', { url: yt(id) });
   const q = await waitFor(async () => {

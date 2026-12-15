@@ -210,7 +210,7 @@ function onTime() {
   if (!a.paused && !document.hidden) syncVideo();
   if (!seeking) { const t = clock().currentTime; seek.value = t; showTime(t); paint(seek); }
 }
-a.ontimeupdate = onTime;
+a.ontimeupdate = () => { onTime(); pollIfDue(); };
 v.ontimeupdate = onTime;
 
 let pausedBy = '';

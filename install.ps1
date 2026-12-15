@@ -46,8 +46,19 @@ if ($env:COUCHWAVE_PORT -and -not (Test-Path (Join-Path $Dir 'config.json')) -an
   throw "COUCHWAVE_PORT should be a number from 1 to 65535, not '$env:COUCHWAVE_PORT'. Nothing was changed."
 }
 
+function Install-Tool($id) {
+  if (-not (Has winget)) { throw "winget isn't on this PC. Install 'App Installer' from the Microsoft Store, then run this again." }
+  Write-Host "  installing $id"
+  winget install --exact --id $id --silent --accept-source-agreements --accept-package-agreements --disable-interactivity | Out-Null
+  Refresh-Path
+}
+
 $admin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 if (-not $admin) {
+  # winget installs these two for one Windows account only: this one, even if an administrator's password is typed next
+  Refresh-Path
+  if (-not (Has yt-dlp)) { Install-Tool 'yt-dlp.yt-dlp' }
+  if (-not (Has ffmpeg)) { Install-Tool 'Gyan.FFmpeg' }
   Write-Host 'Couchwave needs administrator rights once, to start with the PC and let friends on your network in.'
   Write-Host 'Windows will ask; the install carries on in a new window.'
   $quoted = { param($s) "'" + ("$s" -replace "'", "''") + "'" }
@@ -62,12 +73,6 @@ function NodeOk { (Has node) -and ([int](((node --version) -replace '^v', '').Sp
 $needed = @()
 if (-not (NodeOk)) { $needed += 'OpenJS.NodeJS.LTS' }
 if (-not (Has yt-dlp)) { $needed += 'yt-dlp.yt-dlp' }
-function Install-Tool($id) {
-  if (-not (Has winget)) { throw "winget isn't on this PC. Install 'App Installer' from the Microsoft Store, then run this again." }
-  Write-Host "  installing $id"
-  winget install --exact --id $id --silent --accept-source-agreements --accept-package-agreements --disable-interactivity | Out-Null
-  Refresh-Path
-}
 foreach ($id in $needed) { Install-Tool $id }
 if (-not (Has ffmpeg)) { Install-Tool 'Gyan.FFmpeg' }
 foreach ($tool in 'node', 'yt-dlp', 'ffmpeg') {

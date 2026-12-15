@@ -4,8 +4,18 @@ Changes to Couchwave, newest first. "Unreleased" is what's been added since the 
 
 ## Unreleased
 
+### Added
+
+- **Typing a song name shows what YouTube found, and you pick.** Up to 5 songs, with their picture, channel and
+  length, the best match first (press Enter to take it). Before, Couchwave picked one for you.
+  The Add button is now Search, with a magnifying glass.
+- With nothing playing and nothing queued, a light sweeps through the empty box, to invite you to add something.
+- `node server.js --help` lists the commands.
+
 ### Changed
 
+- **The DJ stops adding songs once nobody has had Couchwave open for half an hour**, and carries on when someone
+  is back. Before, it played and downloaded all night to an empty room.
 - The page's footer credits the designer only, without naming the AI model used.
 - **Couchwave no longer counts servers.** The daily message you could switch on with `countMe` is gone, and so is
   the installer's question about it. Everything it collected is deleted. If `countMe` is in your config.json you
@@ -15,6 +25,24 @@ Changes to Couchwave, newest first. "Unreleased" is what's been added since the 
 
 - **A song's picture never shows as a broken image.** A music note stands in while it loads from YouTube, and
   stays if YouTube has no picture for it, in the queue and the history.
+- **On Windows, saving no longer fails when something else is reading the file at that moment.** Couchwave waits
+  up to about a second and tries again. Before, a command like `--delete-account` could say "That didn't work (EPERM…)",
+  and someone new could be told their nickname couldn't be saved. A save that fails no longer leaves a
+  half-written file in `data/` either.
+- **On a locked phone, the next song should start by itself more reliably.** The page could keep playing silence
+  when the song after next was ready, until you unlocked the phone.
+- **A mistyped command no longer starts a second Couchwave.** It says it doesn't know the command, and lists them.
+- **The DJ leaves YouTube alone when YouTube asks Couchwave to slow down.** Before, it kept asking, then said it
+  had run out of new songs.
+- **A passing problem at YouTube is retried.** "Service unavailable" and "format is not available" were taken for
+  a video that's gone for good.
+- The delete button in the queue no longer forgets your first click when a song's start time changes by a minute.
+- When Undo is refused, the page says why.
+- If an update can't be installed after Couchwave was stopped for it, it says how to start it again.
+- **The Windows install works from an account that isn't an administrator**: yt-dlp and ffmpeg are installed for
+  the account that runs Couchwave, not for the administrator whose password you type.
+- Couchwave starts on systems that don't let it read the computer's network addresses.
+- Songs start with fewer requests to the server.
 
 ## v0.5.3 beta (2026-12-06)
 
