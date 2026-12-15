@@ -159,14 +159,17 @@ test('searching from the pop-up: up to 5 results, best first, marked when alread
 });
 
 test('what searches found is remembered for adding (its name and length) only for the last 500 songs and 15 minutes', async () => {
-  const s = await servers({ env: { COUCHWAVE_TIME_SCALE: '0.01' }, initial: playing });
-  const search = async q => { for (;;) { const r = await s.post('/search', { q }); if (r.status !== 429) return r.json.songs; await sleep(150); } };
+  let s = await servers({ initial: playing });
+  const people = Array.from({ length: 13 }, (_, i) => `Searcher ${i}`);
+  const search = async (q, i = 0) => { for (;;) { const r = await s.post('/search', { q }, { as: people[i % people.length] }); if (r.status !== 429) return r.json.songs; await sleep(150); } };
   const nameOnAdding = async url => { await s.post('/add', { url }); return (await inQueue(s, q => q.url === url)).title; };
-  const first = await search('five 0');
-  for (let i = 1; i <= 100; i++) await search(`five ${i}`);
-  const last = (await search('five 101'))[0];
-  assert.equal(await nameOnAdding(first[0].url), first[0].url, 'the oldest is forgotten once 500 newer ones are remembered');
-  assert.equal(await nameOnAdding(last.url), 'five 101 - result 1', 'a recent one is still known');
+  const found = [];
+  for (let i = 0; i <= 101; i++) found.push(await search(`five ${i}`, i));
+  assert.equal(new Set(found.flat().map(x => x.url)).size, 510, '510 different songs found (5 for each search)');
+  assert.equal(await nameOnAdding(found[0][0].url), found[0][0].url, 'the oldest is forgotten once 500 newer ones are remembered');
+  assert.equal(await nameOnAdding(found[2][0].url), 'five 2 - result 1', 'the ones just after it are still known: forgotten for the number, not their age');
+  assert.equal(await nameOnAdding(found[101][0].url), 'five 101 - result 1', 'a recent one is still known');
+  s = await servers({ env: { COUCHWAVE_TIME_SCALE: '0.01' }, initial: playing });
   const aged = (await search('five aged'))[1];
   await sleep(9500);
   await search('five later');
