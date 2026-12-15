@@ -7,9 +7,11 @@ Changes to Couchwave, newest first. "Unreleased" is what's been added since the 
 ### Added
 
 - **Typing a song name shows what YouTube found, and you pick.** Up to 5 songs, with their picture, channel and
-  length, the best match first (press Enter to take it). Before, Couchwave picked one for you.
-  The Add button is now Search, with a magnifying glass.
-- With nothing playing and nothing queued, a light sweeps through the empty box, to invite you to add something.
+  length, the best match first: click one, then Add to queue (or double-click it). Before, Couchwave picked one for you.
+  The Add button is now Search, with a magnifying glass. Closing the pop-up while it searches (Escape, Cancel or
+  clicking outside it) stops the search, so it doesn't hold up anyone else's.
+- With nothing playing and nothing queued, a light sweeps through the empty search box, to invite you to add
+  something. It also sweeps once each time you click into the box.
 - `node server.js --help` lists the commands.
 
 ### Changed

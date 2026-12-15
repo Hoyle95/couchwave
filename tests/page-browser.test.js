@@ -193,8 +193,13 @@ describe('the page in a browser', { skip: missing || false, concurrency: AT_ONCE
   test('adding songs: an empty room invites you to the box; a link goes in the queue and plays; a playlist link asks first; a link that isn\'t YouTube says why, in a notice that goes away by itself or when clicked; it and a cut-off link are cleared from the box', async () => {
     const s = await start();
     const page = await open(s, 'Alice');
-    const invites = () => page.eval(`getComputedStyle(document.getElementById('url')).animationName === 'invite'`);
-    assert.equal(await invites(), true, 'with nothing playing or queued, a light sweeps through the empty box');
+    const motion = value => page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value }] });
+    const sweep = `(s => s.animationName === 'invite' && s.animationIterationCount === 'infinite')(getComputedStyle(document.getElementById('url')))`, invites = () => page.eval(sweep);
+    await motion('no-preference');
+    await page.waitFor(sweep, 5000, 'a light sweeping through the empty box, with nothing playing or queued');
+    await motion('reduce');
+    assert.equal(await page.eval(`getComputedStyle(document.getElementById('url')).animationName`), 'none', 'not for people who turn motion off');
+    await motion('no-preference');
     await page.eval(`document.getElementById('url').focus()`);
     assert.equal(await invites(), true, 'still while it is selected');
     await page.type('#url', yt('okay_000001'));
@@ -204,6 +209,19 @@ describe('the page in a browser', { skip: missing || false, concurrency: AT_ONCE
     assert.match(await page.eval(`document.getElementById('a').getAttribute('src')`), /^\/audio\/\d+$/, 'the sound is loaded');
     assert.equal(await page.eval(`document.getElementById('url').value`), '', 'the box is emptied');
     assert.equal(await invites(), false, 'nor once something is playing');
+    await page.eval(`document.getElementById('url').blur()`);
+    await page.goto(`http://127.0.0.1:${s.port}/`);
+    await page.waitFor(`document.getElementById('nowTitle').textContent === 'Song okay_000001'`, 5000, 'the page again');
+    const once = `(s => [s.animationName, s.animationIterationCount].join(' '))(getComputedStyle(document.getElementById('url')))`;
+    assert.equal(await page.eval(once), 'none 1', 'no sweep while a song plays...');
+    await page.eval(`document.getElementById('url').focus()`);
+    assert.equal(await page.eval(once), 'invite 1', '...until the box is clicked: then once');
+    await page.waitFor(`!document.getElementById('url').classList.contains('hello')`, 4000, 'it to finish');
+    await page.eval(`(u => { u.blur(); u.focus(); })(document.getElementById('url'))`);
+    assert.equal(await page.eval(once), 'invite 1', 'and again on every click');
+    await new Promise(r => setTimeout(r, 250));
+    await page.click('#url');
+    assert.ok(await page.eval(`document.getElementById('url').getAnimations()[0].currentTime > 200`), 'the click that comes with the focus doesn\'t start it over (no stutter)');
     await page.type('#url', yt('okay_000002') + '&list=PLtest');
     await page.submit('#addForm');
     await page.waitFor(`!document.getElementById('plModal').hidden`, 3000, 'the playlist question');
@@ -271,23 +289,33 @@ describe('the page in a browser', { skip: missing || false, concurrency: AT_ONCE
     noErrors(page);
   });
 
-  test('typing a song name: a pop-up with what YouTube found, to pick from; Cancel and Escape add nothing; one already queued can\'t be picked; finding nothing says so', async () => {
+  test('typing a song name: a pop-up with what YouTube found; pick one, then Add to queue (faded until then); Cancel and Escape add nothing; one already queued can\'t be picked; finding nothing says so', async () => {
     const s = await start({ initial: { current: song(1, 'Playing now', 'Zed', { duration: 100000 }), queue: [song(2, 'a-ha live', 'Bob', { url: yt('aha_live001') })] } });
     const page = await open(s, 'Alice');
     const search = async text => { await page.type('#url', text); await page.submit('#addForm'); };
     const box = () => page.eval(`document.getElementById('url').value`), searched = async () => (await s.state()).queue.length;
+    await search('slow pick');
+    await page.waitFor(`document.querySelector('#findList .find-wait')?.textContent === 'Searching for "slow pick"…'`, 3000, 'it to say it\'s searching');
+    assert.deepEqual([await page.visible('#findTitle'), await page.visible('#findAdd'), await page.visible('#findCancel')], [false, false, false], 'only that, while it searches');
+    await page.waitFor(`document.querySelectorAll('#findList .find').length === 2`, 8000, 'what it found');
+    await page.click('#findCancel');
     await search('a-ha Take On Me');
     await page.waitFor(`document.querySelectorAll('#findList .find').length === 3`, 8000, 'three to pick from');
     const rows = await page.eval(`[...document.querySelectorAll('#findList .find')].map(b => [b.querySelector('.findText').firstChild.textContent, b.querySelector('small').textContent, b.querySelector('.qlen').textContent, b.disabled])`);
     assert.deepEqual(rows[0], ['a-ha - Take On Me (Official Video) [4K]', 'Channel aha_take001', '4:04', false], 'the best match first');
     assert.deepEqual(rows[2], ['A-ha Take On Me live 2017', 'Channel aha_live001 · In the queue', '5:25', true], 'one that\'s already queued');
-    assert.ok(await page.eval(`document.activeElement === document.querySelector('#findList .find')`), 'Enter picks the first');
+    assert.deepEqual(await page.eval(`[document.activeElement === document.querySelector('#findList .find'), document.getElementById('findAdd').disabled]`), [true, true],
+      'ready for the keyboard on the first, but nothing picked yet, so Add to queue is faded');
     await page.eval(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))`);
     assert.equal(await page.visible('#findModal'), false, 'Escape closes it');
     assert.deepEqual([await box(), await searched()], ['a-ha Take On Me', 1], 'nothing added, and what you typed is still there to change');
     await page.submit('#addForm');
     await page.waitFor(`document.querySelectorAll('#findList .find').length === 3`, 8000, 'the same again');
-    await page.click('#findList .find:nth-child(2)');
+    await page.eval(`document.querySelector('#findList .find:nth-child(2)').dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }))`);
+    assert.deepEqual(await page.eval(`[[...document.querySelectorAll('#findList .find')].map(b => b.getAttribute('aria-pressed')), document.getElementById('findAdd').disabled]`),
+      [['false', 'true', 'false'], false], 'a click picks it, and Add to queue comes up');
+    assert.equal(await searched(), 1, 'nothing added until then');
+    await page.click('#findAdd');
     await page.waitFor(`[...document.querySelectorAll('#queue li[data-id]')].some(li => li.textContent.includes('The Sun Always Shines'))`, 5000, 'the one picked, in the queue');
     assert.deepEqual([await page.visible('#findModal'), await box()], [false, ''], 'the pop-up closes and the box is emptied');
     await search('nothing');

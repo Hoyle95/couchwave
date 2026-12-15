@@ -150,12 +150,13 @@ header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify
 
 /* ---------- Add form ---------- */
 #addForm { display: flex; gap: 8px; }
-#url.invite:placeholder-shown {
+#url.invite:placeholder-shown, #url.hello:placeholder-shown {
   background: linear-gradient(105deg, transparent 35%, color-mix(in srgb, var(--accent) 28%, transparent) 45%, color-mix(in srgb, var(--accent2) 28%, transparent) 55%, transparent 65%) var(--surface2) no-repeat;
   background-size: 300% 100%; animation: invite 2.8s ease-in-out infinite;
 }
+#url.hello:not(.invite):placeholder-shown { animation: invite 1.6s ease-in-out 1 forwards; }
 @keyframes invite { 0% { background-position: 100% 0; } 60%, 100% { background-position: 0 0; } }
-@media (prefers-reduced-motion: reduce) { #url.invite:placeholder-shown { animation: none; border-color: var(--accent); } }
+@media (prefers-reduced-motion: reduce) { #url.invite:placeholder-shown, #url.hello:placeholder-shown { animation: none !important; } #url.invite:placeholder-shown { border-color: var(--accent); } }
 
 /* ---------- Player ---------- */
 .player { position: relative; margin-top: 14px; border-radius: 12px; overflow: hidden; background: #000; aspect-ratio: 16 / 9; }
@@ -415,14 +416,36 @@ body.fs #chat, body.fs #log { flex: 1 1 0; height: auto; }
 .modal-card p { margin: 0 0 14px; }
 .modal-btns { display: flex; flex-wrap: wrap; gap: 8px; }
 .modal-btns .iconbtn { margin-left: auto; padding: 11px 14px; }
-.find-card { max-width: 520px; max-height: 100%; overflow-y: auto; }
-#findList { display: grid; gap: 4px; margin-bottom: 12px; }
-.find { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px; border: 0; border-radius: 10px; background: none; color: var(--fg); font: inherit; text-align: left; cursor: pointer; }
-.find:hover:not(:disabled), .find:focus-visible { background: color-mix(in srgb, var(--muted) 16%, transparent); }
-.find:disabled { opacity: .55; cursor: default; }
-.find .qthumb { width: 96px; }
+.find-card { max-width: 540px; max-height: 100%; overflow-y: auto; }
+#findModal:not([hidden]) { animation: fadeIn .2s ease-out; }
+#findModal:not([hidden]) .find-card { animation: popIn .32s cubic-bezier(.2, .9, .3, 1.2); }
+@keyframes popIn { from { opacity: 0; transform: translateY(14px) scale(.95); } }
+#findList { display: grid; gap: 10px; margin-bottom: 16px; }
+.find-card:focus { outline: none; }
+.find-card.finding { max-width: 340px; }
+.find-card.finding #findTitle, .find-card.finding .find-btns { display: none; }
+.find-card.finding #findList { margin: 0; }
+.find-wait { display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 18px 8px; color: var(--soft); text-align: center; overflow-wrap: anywhere; }
+.find-wait::before { content: ''; width: 42px; height: 42px; border-radius: 50%; border: 4px solid color-mix(in srgb, var(--accent) 22%, transparent); border-top-color: var(--accent); animation: spin .8s linear infinite; }
+.find { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface2);
+  color: var(--fg); font: inherit; text-align: left; cursor: pointer; animation: rowIn .3s ease-out backwards; transition: border-color .15s, box-shadow .15s, background .15s; }
+.find:nth-child(2) { animation-delay: .05s; } .find:nth-child(3) { animation-delay: .1s; } .find:nth-child(4) { animation-delay: .15s; } .find:nth-child(5) { animation-delay: .2s; }
+@keyframes rowIn { from { opacity: 0; transform: translateY(8px); } }
+.find:hover:not(:disabled) { filter: none; border-color: var(--muted); }
+.find:active:not(:disabled) { transform: none; }
+.find:focus-visible { outline: 2px solid var(--soft); outline-offset: 2px; }
+.find[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--surface2)); box-shadow: 0 0 0 3px var(--glow1); }
+.find:disabled { opacity: .5; cursor: default; }
+.find .qthumb { width: 104px; }
 .findText { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 500; }
-.findText small { display: block; margin-top: 2px; color: var(--muted); font-weight: 400; }
+.findText small { display: block; margin-top: 3px; color: var(--muted); font-weight: 400; }
+.find > svg { flex: none; width: 22px; height: 22px; padding: 3px; border-radius: 50%; color: #fff; background: var(--accent); opacity: 0; transform: scale(.5); transition: opacity .15s, transform .15s; }
+.find[aria-pressed="true"] > svg { opacity: 1; transform: none; }
+.find-btns { justify-content: flex-end; }
+#findCancel { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 55%, transparent); background: color-mix(in srgb, var(--accent) 8%, var(--surface)); }
+#findCancel:hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--surface)); }
+#findAdd:disabled { opacity: .4; filter: grayscale(.6); cursor: default; transform: none; box-shadow: none; }
+@media (prefers-reduced-motion: reduce) { #findModal, .find-card, .find { animation: none !important; } }
 .modal-note { font-size: 13px; margin: 14px 0 0 !important; }
 #copyText { width: 100%; margin-bottom: 14px; font-size: 14px; }
 

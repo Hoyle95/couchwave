@@ -188,6 +188,18 @@ for (const [attr, type] of [['click', 'click'], ['submit', 'submit'], ['dblclick
 for (const el of document.querySelectorAll('[data-enter]')) el.addEventListener('keydown', e => { if (e.key === 'Enter') ACTIONS[el.dataset.enter](e, el); });
 for (const el of document.querySelectorAll('[data-keep-focus]')) el.addEventListener('mousedown', e => e.preventDefault());
 
+let helloAt = 0;
+function sayHello(e) {
+  const u = e.target;
+  if (Date.now() - helloAt < 600) return;
+  helloAt = Date.now();
+  u.classList.remove('hello');
+  void u.offsetWidth;
+  u.classList.add('hello');
+}
+for (const on of ['focus', 'click']) $('url').addEventListener(on, sayHello);
+$('url').addEventListener('animationend', e => e.target.classList.remove('hello'));
+
 // ---------- Starting: logged in already, or the join screen ----------
 (async () => {
   if ((await fetch('/state').catch(() => null))?.ok) return enter();

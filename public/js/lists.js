@@ -23,11 +23,17 @@ function askPlaylist(hasVideo) {
 
 // ---------- Choosing from what a search found ----------
 function chooseSong(query) {
-  const modal = $('findModal'), list = $('findList'), stop = new AbortController();
-  list.innerHTML = '<div class="empty">Searching YouTube…</div>';
+  const modal = $('findModal'), list = $('findList'), addBtn = $('findAdd'), stop = new AbortController();
+  const card = modal.querySelector('.find-card');
+  card.classList.add('finding');
+  list.innerHTML = `<div class="find-wait">Searching for "${esc(query)}"…</div>`;
+  addBtn.disabled = true;
   modal.hidden = false;
-  $('findCancel').focus();
+  card.tabIndex = -1;
+  card.focus();
   return new Promise(resolve => {
+    const rows = () => [...list.querySelectorAll('.find:not(:disabled)')];
+    const chosen = () => list.querySelector('.find[aria-pressed="true"]');
     const close = answer => {
       if (modal.hidden) return;
       modal.hidden = true;
@@ -36,21 +42,41 @@ function chooseSong(query) {
       $('url').focus();
       resolve(answer);
     };
-    const onKey = e => { if (e.key === 'Escape') close(null); };
+    const pick = b => {
+      for (const r of rows()) r.setAttribute('aria-pressed', String(r === b));
+      addBtn.disabled = !b;
+    };
+    const onKey = e => {
+      if (e.key === 'Escape') return close(null);
+      const all = rows(), at = all.indexOf(document.activeElement);
+      if (at < 0 || !/^Arrow(Up|Down)$/.test(e.key)) return;
+      e.preventDefault();
+      all[(at + (e.key === 'ArrowDown' ? 1 : all.length - 1)) % all.length].focus();
+    };
     document.addEventListener('keydown', onKey);
     $('findCancel').onclick = () => close(null);
+    addBtn.onclick = () => { const b = chosen(); if (b) close(b.dataset.url); };
     modal.onclick = e => { if (e.target === modal) close(null); };
-    list.onclick = e => { const b = e.target.closest('.find'); if (b && !b.disabled) close(b.dataset.url); };
+    list.onclick = e => {
+      const b = e.target.closest('.find');
+      if (!b || b.disabled) return;
+      if (e.detail === 0 && b === chosen()) return close(b.dataset.url);
+      pick(b);
+    };
+    list.ondblclick = e => { const b = e.target.closest('.find'); if (b && !b.disabled) close(b.dataset.url); };
     fetch('/search', { method: 'POST', body: JSON.stringify({ q: query }), signal: stop.signal }).catch(() => null).then(async r => {
       const found = r && r.ok ? await r.json().catch(() => null) : null, why = found ? '' : await failText(r);
       if (modal.hidden || stop.signal.aborted) return;
+      card.classList.remove('finding');
+      $('findTitle').textContent = found ? 'Pick a song' : 'Nothing to pick';
       if (!found) { list.innerHTML = `<div class="empty">${esc(why)}</div>`; return; }
       list.innerHTML = found.songs.map(s => `
-        <button type="button" class="find" data-url="${esc(s.url)}"${s.here ? ' disabled' : ''}>
+        <button type="button" class="find" aria-pressed="false" data-url="${esc(s.url)}"${s.here ? ' disabled' : ''}>
           <span class="qthumb">${icon('music')}<img class="thumb" src="${esc(ytThumbSmall(s.url))}" alt="" referrerpolicy="no-referrer"><span class="qlen">${fmt(s.duration)}</span></span>
           <span class="findText">${esc(s.title)}<small>${esc([s.channel, s.here].filter(Boolean).join(' · '))}</small></span>
+          ${icon('check')}
         </button>`).join('');
-      (list.querySelector('.find:not(:disabled)') || $('findCancel')).focus();
+      (rows()[0] || $('findCancel')).focus();
     });
   });
 }
