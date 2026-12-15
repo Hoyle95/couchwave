@@ -17,6 +17,18 @@ Changes to Couchwave, newest first. "Unreleased" is what's been added since the 
 
 ### Changed
 
+- **Each person can add 30 songs a minute, up from 10**, so picking several songs from a few searches isn't
+  stopped by "Slow down a little".
+- **When YouTube asks Couchwave to slow down, searching waits too**, as downloads already did, and the pop-up
+  says so and for about how long. Before, it asked YouTube again and said it couldn't find anything.
+- The logo, the theme button and your name at the top are a little bigger, with the same rounded corners as the
+  panels below them, and every panel and pop-up now has the same corners.
+- **Links to someone's own YouTube lists are refused**: Watch Later, liked videos, liked music, history and
+  subscriptions. With `youtubeCookies` set, they opened the lists of the account Couchwave uses, so anyone in the
+  room could put them in the queue for everyone to see. A song played from your Watch Later still goes in, on
+  its own, without asking about the playlist.
+- The Linux installer says so at the end when it was run as root, because Couchwave then runs as root too. It
+  still works, but an ordinary user is safer.
 - **The DJ stops adding songs once nobody has had Couchwave open for half an hour**, and carries on when someone
   is back. Before, it played and downloaded all night to an empty room.
 - The page's footer credits the designer only, without naming the AI model used.

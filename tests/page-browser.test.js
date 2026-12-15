@@ -1,7 +1,7 @@
 // ---------- The page, in a real (headless) browser ----------
 const { test, describe, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const http = require('http');
+const http = require('http'), fs = require('fs');
 const { testServers, song, yt, waitFor, PASSWORD, AT_ONCE } = require('./helpers');
 const { Browser, missing } = require('./browser');
 
@@ -244,6 +244,10 @@ describe('the page in a browser', { skip: missing || false, concurrency: AT_ONCE
     await page.submit('#addForm');
     await page.waitFor(`[...document.querySelectorAll('#notices .notice')].some(n => n.textContent === 'That link looks cut off. Copy the whole link from YouTube again')`, 3000, 'a cut-off link');
     assert.deepEqual(await cleared(), ['', true], 'a cut-off link is cleared too, ready to paste the whole one');
+    await page.type('#url', yt('okay_000003') + '&list=WL&index=2');
+    await page.submit('#addForm');
+    await waitFor(async () => (await s.state()).queue.some(q => q.url === yt('okay_000003')), 5000, 'a song from your own Watch Later, added on its own');
+    assert.equal(await page.visible('#plModal'), false, 'without asking about the playlist: nobody else can add someone\'s own list');
     noErrors(page);
   });
 
@@ -289,16 +293,24 @@ describe('the page in a browser', { skip: missing || false, concurrency: AT_ONCE
     noErrors(page);
   });
 
-  test('typing a song name: a pop-up with what YouTube found; pick one or more, then Add to queue (faded until then), in the order picked; Cancel and Escape add nothing; one already queued can\'t be picked; finding nothing says so', async () => {
+  test('typing a song name: a pop-up with what YouTube found; pick one or more, then Add to queue (faded until then), in the order picked, or double-click; arrow keys move between them; Escape while searching stops the search; Cancel, Escape and a click outside add nothing; one already queued can\'t be picked; finding nothing says so', async () => {
     const s = await start({ initial: { current: song(1, 'Playing now', 'Zed', { duration: 100000 }), queue: [song(2, 'a-ha live', 'Bob', { url: yt('aha_live001') })] } });
     const page = await open(s, 'Alice');
     const search = async text => { await page.type('#url', text); await page.submit('#addForm'); };
     const box = () => page.eval(`document.getElementById('url').value`), searched = async () => (await s.state()).queue.length;
-    await search('slow pick');
-    await page.waitFor(`document.querySelector('#findList .find-wait')?.textContent === 'Searching for "slow pick"…'`, 3000, 'it to say it\'s searching');
+    const escape = () => page.eval(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))`);
+    await search('stuck pick');
+    await page.waitFor(`document.querySelector('#findList .find-wait')?.textContent === 'Searching for "stuck pick"…'`, 3000, 'it to say it\'s searching');
     assert.deepEqual([await page.visible('#findTitle'), await page.visible('#findAdd'), await page.visible('#findCancel')], [false, false, false], 'only that, while it searches');
+    await waitFor(() => fs.readdirSync(s.dir).some(f => f.startsWith('reading-')), 3000, 'YouTube to be asked');
+    await escape();
+    assert.deepEqual([await page.visible('#findModal'), await box()], [false, 'stuck pick'], 'Escape closes it, and what you typed stays');
+    const alive = pid => { try { process.kill(pid, 0); return true; } catch { return false; } };
+    await waitFor(() => !fs.readdirSync(s.dir).some(f => f.startsWith('reading-') && alive(Number(f.slice(8)))), 5000, 'the search to stop too (left alone, it takes 20 seconds)');
+    await search('slow pick');
     await page.waitFor(`document.querySelectorAll('#findList .find').length === 2`, 8000, 'what it found');
-    await page.click('#findCancel');
+    await page.eval(`document.getElementById('findModal').click()`);
+    assert.equal(await page.visible('#findModal'), false, 'a click outside closes it');
     await search('a-ha Take On Me');
     await page.waitFor(`document.querySelectorAll('#findList .find').length === 3`, 8000, 'three to pick from');
     const rows = await page.eval(`[...document.querySelectorAll('#findList .find')].map(b => [b.querySelector('.findText').firstChild.textContent, b.querySelector('small').textContent, b.querySelector('.qlen').textContent, b.disabled])`);
@@ -306,6 +318,8 @@ describe('the page in a browser', { skip: missing || false, concurrency: AT_ONCE
     assert.deepEqual(rows[2], ['A-ha Take On Me live 2017', 'Channel aha_live001 · In the queue', '5:25', true], 'one that\'s already queued');
     assert.deepEqual(await page.eval(`[document.activeElement === document.querySelector('#findList .find'), document.getElementById('findAdd').disabled]`), [true, true],
       'ready for the keyboard on the first, but nothing picked yet, so Add to queue is faded');
+    const arrow = key => page.eval(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: '${key}', bubbles: true })), [...document.querySelectorAll('#findList .find')].indexOf(document.activeElement)`);
+    assert.deepEqual([await arrow('ArrowDown'), await arrow('ArrowDown'), await arrow('ArrowUp')], [1, 0, 1], 'the arrow keys move between those that can be picked, round and round');
     await page.eval(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))`);
     assert.equal(await page.visible('#findModal'), false, 'Escape closes it');
     assert.deepEqual([await box(), await searched()], ['a-ha Take On Me', 1], 'nothing added, and what you typed is still there to change');
@@ -325,11 +339,20 @@ describe('the page in a browser', { skip: missing || false, concurrency: AT_ONCE
     await page.click('#findAdd');
     await page.waitFor(`document.querySelectorAll('#queue li[data-id]').length === 3`, 5000, 'both, in the queue');
     assert.deepEqual((await s.state()).queue.slice(1).map(q => q.url), [yt('aha_sun0001'), yt('aha_take001')], 'in the order they were picked');
+    await search('pick two');
+    await page.waitFor(`document.querySelectorAll('#findList .find').length === 2`, 8000, 'two more');
+    await tap(1);
+    await s.post('/add', { url: yt('1picktwo000') }, { as: 'Bob' });
+    await page.eval(`document.querySelector('#findList .find:nth-child(2)').dispatchEvent(new MouseEvent('dblclick', { bubbles: true, detail: 2 }))`);
+    await page.waitFor(`[...document.querySelectorAll('#notices .notice')].some(n => /already in the queue/.test(n.textContent))`, 5000, 'a notice for the one Bob added meanwhile');
+    await page.waitFor(`[...document.querySelectorAll('#queue li[data-id]')].some(li => li.textContent.includes('pick two - second result'))`, 5000, 'the other one, added by the double-click');
+    assert.equal((await s.state()).queue.filter(q => q.url === yt('1picktwo000')).length, 1, 'not twice');
+    await page.eval(`document.querySelectorAll('#notices .notice').forEach(n => n.click())`);
     assert.deepEqual([await page.visible('#findModal'), await box()], [false, ''], 'the pop-up closes and the box is emptied');
     await search('nothing');
     await page.waitFor(`document.getElementById('findList').textContent === 'Couldn\\'t find anything for "nothing"'`, 8000, 'it to say so');
     await page.click('#findCancel');
-    assert.deepEqual([await page.visible('#findModal'), await searched()], [false, 3], 'Cancel closes it, with nothing added');
+    assert.deepEqual([await page.visible('#findModal'), await searched()], [false, 5], 'Cancel closes it, with nothing added');
     noErrors(page);
   });
 
