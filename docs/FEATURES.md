@@ -10,7 +10,7 @@
 **Watching together**
 
 - **Shared queue**: paste YouTube links (share links and Shorts too) or playlists, or just type a song name
-  and pick from what YouTube finds (up to 5, the best match first): click one, then Add to queue, or double-click it. People take turns, so one person's big playlist
+  and pick from what YouTube finds (up to 5, the best match first): click one or more, then Add to queue, or double-click one. People take turns, so one person's big playlist
   doesn't keep everyone else waiting. A playlist link asks whether to add the whole playlist (up to 100
   songs) or just the one song. A song already queued or playing can't go in twice, and livestreams can't
   be played (a playlist's livestreams and premieres are left out). The queue holds up to 500 songs, and
