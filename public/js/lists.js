@@ -27,13 +27,17 @@ function chooseSong(query) {
   const card = modal.querySelector('.find-card');
   card.classList.add('finding');
   list.innerHTML = `<div class="find-wait">Searching for "${esc(query)}"…</div>`;
-  addBtn.disabled = true;
+  const picked = [];
+  const showPicked = () => {
+    addBtn.disabled = !picked.length;
+    addBtn.innerHTML = `${icon('plus')} Add ${picked.length > 1 ? `${picked.length} songs ` : ''}to queue`;
+  };
+  showPicked();
   modal.hidden = false;
   card.tabIndex = -1;
   card.focus();
   return new Promise(resolve => {
     const rows = () => [...list.querySelectorAll('.find:not(:disabled)')];
-    const chosen = () => list.querySelector('.find[aria-pressed="true"]');
     const close = answer => {
       if (modal.hidden) return;
       modal.hidden = true;
@@ -42,10 +46,12 @@ function chooseSong(query) {
       $('url').focus();
       resolve(answer);
     };
-    const pick = b => {
-      for (const r of rows()) r.setAttribute('aria-pressed', String(r === b));
-      addBtn.disabled = !b;
+    const pick = (b, on = !picked.includes(b)) => {
+      if (picked.includes(b) !== on) on ? picked.push(b) : picked.splice(picked.indexOf(b), 1);
+      b.setAttribute('aria-pressed', String(on));
+      showPicked();
     };
+    const addPicked = () => { if (picked.length) close(picked.map(b => b.dataset.url)); };
     const onKey = e => {
       if (e.key === 'Escape') return close(null);
       const all = rows(), at = all.indexOf(document.activeElement);
@@ -55,20 +61,18 @@ function chooseSong(query) {
     };
     document.addEventListener('keydown', onKey);
     $('findCancel').onclick = () => close(null);
-    addBtn.onclick = () => { const b = chosen(); if (b) close(b.dataset.url); };
+    addBtn.onclick = addPicked;
     modal.onclick = e => { if (e.target === modal) close(null); };
     list.onclick = e => {
       const b = e.target.closest('.find');
-      if (!b || b.disabled) return;
-      if (e.detail === 0 && b === chosen()) return close(b.dataset.url);
-      pick(b);
+      if (b && !b.disabled && e.detail < 2) pick(b);
     };
-    list.ondblclick = e => { const b = e.target.closest('.find'); if (b && !b.disabled) close(b.dataset.url); };
+    list.ondblclick = e => { const b = e.target.closest('.find'); if (b && !b.disabled) { pick(b, true); addPicked(); } };
     fetch('/search', { method: 'POST', body: JSON.stringify({ q: query }), signal: stop.signal }).catch(() => null).then(async r => {
       const found = r && r.ok ? await r.json().catch(() => null) : null, why = found ? '' : await failText(r);
       if (modal.hidden || stop.signal.aborted) return;
       card.classList.remove('finding');
-      $('findTitle').textContent = found ? 'Pick a song' : 'Nothing to pick';
+      $('findTitle').textContent = found ? 'Pick songs' : 'Nothing to pick';
       if (!found) { list.innerHTML = `<div class="empty">${esc(why)}</div>`; return; }
       list.innerHTML = found.songs.map(s => `
         <button type="button" class="find" aria-pressed="false" data-url="${esc(s.url)}"${s.here ? ' disabled' : ''}>
@@ -87,10 +91,7 @@ async function add(e) {
   const input = $('url'), typed = input.value.trim();
   if (adding || !typed || !$('findModal').hidden) return;
   let playlist = false, link = typed;
-  if (!/^(https?:\/\/|((www|m|music)\.)?(youtube\.com|youtu\.be)\/)/i.test(typed)) {
-    link = await chooseSong(typed);
-    if (!link) return;
-  }
+  if (!/^(https?:\/\/|((www|m|music)\.)?(youtube\.com|youtu\.be)\/)/i.test(typed)) return addPicked(typed, await chooseSong(typed));
   if (/^https?:\/\//i.test(link) && /[?&]list=/.test(link)) {
     const choice = await askPlaylist(/[?&]v=|youtu\.be\/[\w-]{11}/.test(link));
     if (!choice) return;
@@ -105,6 +106,20 @@ async function add(e) {
       return notice(why);
     }
     if (input.value.trim() === typed) input.value = '';
+    poll();
+  } finally { adding = false; }
+}
+
+async function addPicked(typed, links) {
+  if (!links || adding) return;
+  adding = true;
+  try {
+    let added = 0;
+    for (const url of links) {
+      const r = await fetch('/add', { method: 'POST', body: JSON.stringify({ url }) }).catch(() => null);
+      if (r && r.ok) added++; else notice(await failText(r));
+    }
+    if (added && $('url').value.trim() === typed) $('url').value = '';
     poll();
   } finally { adding = false; }
 }

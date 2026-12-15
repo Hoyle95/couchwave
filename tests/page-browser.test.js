@@ -289,7 +289,7 @@ describe('the page in a browser', { skip: missing || false, concurrency: AT_ONCE
     noErrors(page);
   });
 
-  test('typing a song name: a pop-up with what YouTube found; pick one, then Add to queue (faded until then); Cancel and Escape add nothing; one already queued can\'t be picked; finding nothing says so', async () => {
+  test('typing a song name: a pop-up with what YouTube found; pick one or more, then Add to queue (faded until then), in the order picked; Cancel and Escape add nothing; one already queued can\'t be picked; finding nothing says so', async () => {
     const s = await start({ initial: { current: song(1, 'Playing now', 'Zed', { duration: 100000 }), queue: [song(2, 'a-ha live', 'Bob', { url: yt('aha_live001') })] } });
     const page = await open(s, 'Alice');
     const search = async text => { await page.type('#url', text); await page.submit('#addForm'); };
@@ -311,17 +311,25 @@ describe('the page in a browser', { skip: missing || false, concurrency: AT_ONCE
     assert.deepEqual([await box(), await searched()], ['a-ha Take On Me', 1], 'nothing added, and what you typed is still there to change');
     await page.submit('#addForm');
     await page.waitFor(`document.querySelectorAll('#findList .find').length === 3`, 8000, 'the same again');
-    await page.eval(`document.querySelector('#findList .find:nth-child(2)').dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }))`);
-    assert.deepEqual(await page.eval(`[[...document.querySelectorAll('#findList .find')].map(b => b.getAttribute('aria-pressed')), document.getElementById('findAdd').disabled]`),
-      [['false', 'true', 'false'], false], 'a click picks it, and Add to queue comes up');
+    const tap = n => page.eval(`document.querySelector('#findList .find:nth-child(${n})').dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }))`);
+    const picks = () => page.eval(`[[...document.querySelectorAll('#findList .find')].map(b => b.getAttribute('aria-pressed')), document.getElementById('findAdd').disabled, document.getElementById('findAdd').textContent.trim()]`);
+    await tap(2);
+    assert.deepEqual(await picks(), [['false', 'true', 'false'], false, 'Add to queue'], 'a click picks it, and Add to queue comes up');
+    await tap(1);
+    assert.deepEqual(await picks(), [['true', 'true', 'false'], false, 'Add 2 songs to queue'], 'another click picks another');
+    await tap(3);
+    await tap(1);
+    assert.deepEqual(await picks(), [['false', 'true', 'false'], false, 'Add to queue'], 'one already queued can\'t be picked, and a second click unpicks');
+    await tap(1);
     assert.equal(await searched(), 1, 'nothing added until then');
     await page.click('#findAdd');
-    await page.waitFor(`[...document.querySelectorAll('#queue li[data-id]')].some(li => li.textContent.includes('The Sun Always Shines'))`, 5000, 'the one picked, in the queue');
+    await page.waitFor(`document.querySelectorAll('#queue li[data-id]').length === 3`, 5000, 'both, in the queue');
+    assert.deepEqual((await s.state()).queue.slice(1).map(q => q.url), [yt('aha_sun0001'), yt('aha_take001')], 'in the order they were picked');
     assert.deepEqual([await page.visible('#findModal'), await box()], [false, ''], 'the pop-up closes and the box is emptied');
     await search('nothing');
     await page.waitFor(`document.getElementById('findList').textContent === 'Couldn\\'t find anything for "nothing"'`, 8000, 'it to say so');
     await page.click('#findCancel');
-    assert.deepEqual([await page.visible('#findModal'), await searched()], [false, 2], 'Cancel closes it, with nothing added');
+    assert.deepEqual([await page.visible('#findModal'), await searched()], [false, 3], 'Cancel closes it, with nothing added');
     noErrors(page);
   });
 
