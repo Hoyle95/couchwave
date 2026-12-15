@@ -43,7 +43,12 @@ server.
 
 ## Feedback
 
-Ideas or bugs: [open an issue](https://github.com/Hoyle95/couchwave/issues).
+Couchwave is almost ready for 1.0. Before then, we'd most like to hear how installing and running it went for
+you, especially somewhere new: another Linux, a Raspberry Pi, a NAS, Docker or a home server. What worked,
+what didn't, and what was confusing.
+
+Ideas or bugs: [open an issue](https://github.com/Hoyle95/couchwave/issues), or email me through
+[my website](https://matthoyle.me/#contact).
 
 ## Credits
 

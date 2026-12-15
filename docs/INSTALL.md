@@ -19,6 +19,11 @@ You need **Node.js 22 or newer**, **yt-dlp** and **ffmpeg**. The one-line instal
 > **Use a release** from the [Releases page](https://github.com/Hoyle95/couchwave/releases): they're tested.
 > The code on `main` is the very latest, and may not be.
 
+> [!TIP]
+> **Run it at home**, on a computer that uses your home internet: a spare PC, a Raspberry Pi or a NAS.
+> YouTube often blocks downloads from rented servers and cloud hosts with its bot check, but rarely from a
+> home connection. A rented server can work, but expect to need [`youtubeCookies`](#settings).
+
 ## Quick start
 
 1. Install it with the [one-line install](#one-line-install) (or step by step on [Windows](#windows) or
@@ -358,10 +363,10 @@ code instead (not recommended): `git checkout main` and `git pull`.
 ## Troubleshooting
 
 - **Songs fail with "Blocked by YouTube", "YouTube rate limit" or "bot check"**: run `yt-dlp -U`, then the
-  song's retry button. Otherwise YouTube is checking your connection, often after many downloads or on a
-  VPN, and it usually passes within hours. Meanwhile downloads and searches pause (a minute, then longer, up
-  to 15), then go one song at a time. If it keeps coming back, see `youtubeCookies` in the
-  [settings](#settings).
+  song's retry button. Otherwise YouTube is checking your connection, often after many downloads, on a
+  VPN or on a rented server, and at home it usually passes within hours. Meanwhile downloads and searches
+  pause (a minute, then longer, up to 15), then go one song at a time. If it keeps coming back, see
+  `youtubeCookies` in the [settings](#settings).
 - **One song fails again and again** while others work: YouTube wants a signed-in account for it. Pick
   another version (or use `youtubeCookies`). `node server.js --remove-song <its number>` removes it without
   a vote.
