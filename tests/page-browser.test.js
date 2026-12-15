@@ -190,14 +190,20 @@ describe('the page in a browser', { skip: missing || false, concurrency: AT_ONCE
     noErrors(alice, bob);
   });
 
-  test('adding songs: a link goes in the queue and plays; a playlist link asks first; a link that isn\'t YouTube says why, in a notice that goes away by itself or when clicked; it and a cut-off link are cleared from the box', async () => {
+  test('adding songs: an empty room invites you to the box; a link goes in the queue and plays; a playlist link asks first; a link that isn\'t YouTube says why, in a notice that goes away by itself or when clicked; it and a cut-off link are cleared from the box', async () => {
     const s = await start();
     const page = await open(s, 'Alice');
+    const invites = () => page.eval(`getComputedStyle(document.getElementById('url')).animationName === 'invite'`);
+    assert.equal(await invites(), true, 'with nothing playing or queued, a light sweeps through the empty box');
+    await page.eval(`document.getElementById('url').focus()`);
+    assert.equal(await invites(), true, 'still while it is selected');
     await page.type('#url', yt('okay_000001'));
+    assert.equal(await invites(), false, 'not once something is typed');
     await page.submit('#addForm');
     await page.waitFor(`document.getElementById('nowTitle').textContent === 'Song okay_000001'`, 8000, 'it to play');
     assert.match(await page.eval(`document.getElementById('a').getAttribute('src')`), /^\/audio\/\d+$/, 'the sound is loaded');
     assert.equal(await page.eval(`document.getElementById('url').value`), '', 'the box is emptied');
+    assert.equal(await invites(), false, 'nor once something is playing');
     await page.type('#url', yt('okay_000002') + '&list=PLtest');
     await page.submit('#addForm');
     await page.waitFor(`!document.getElementById('plModal').hidden`, 3000, 'the playlist question');
@@ -223,6 +229,74 @@ describe('the page in a browser', { skip: missing || false, concurrency: AT_ONCE
     noErrors(page);
   });
 
+  test('a locked phone (only the sound\'s own events still run): each song still starts, and one added after the queue ran dry', async () => {
+    const wav = seconds => { const n = seconds * 8000, b = Buffer.alloc(44 + n, 128); b.write('RIFF', 0); b.writeUInt32LE(36 + n, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22);
+      b.writeUInt32LE(8000, 24); b.writeUInt32LE(8000, 28); b.writeUInt16LE(1, 32); b.writeUInt16LE(8, 34); b.write('data', 36); b.writeUInt32LE(n, 40); return b; };
+    const named = (id, title, duration) => song(id, title, 'Alice', { duration, file: `${id}.mp4`, audio: `${id}.m4a` });
+    const files = {};
+    for (const [id, seconds] of [[1, 12], [2, 6], [3, 5]]) files[`${id}.mp4`] = files[`${id}.m4a`] = wav(seconds);
+    const s = await start({ initial: { current: named(1, 'One', 12), queue: [named(2, 'Two', 6), named(3, 'Three', 5)] }, files });
+    await s.cookie('Bob');
+    const page = await open(s, 'Alice');
+    await page.waitFor('playingId === 1 && !a.paused && a.currentTime > 0.5', 8000, 'the first song to play');
+    await page.eval(`(() => {
+      const real = poll; let fromSound = 0;
+      window.poll = () => (fromSound ? real() : Promise.resolve());
+      Object.defineProperty(document, 'hidden', { get: () => true });
+      for (const name of ['onended', 'ontimeupdate']) { const h = a[name]; a[name] = e => { fromSound++; try { return h.call(a, e); } finally { fromSound--; } }; }
+    })()`);
+    await page.waitFor('playingId === 2', 16000, 'the second song');
+    await page.waitFor('playingId === 3', 12000, 'the third song');
+    await page.waitFor('silent && playingId === null', 12000, 'silence, with nothing left to play');
+    await waitFor(async () => !(await s.state('Bob')).current, 8000, 'the server to finish too');
+    await s.post('/add', { url: yt('late0000001') }, { as: 'Bob' });
+    const late = await waitFor(async () => (await s.state('Bob')).current, 8000, 'the late song to start on the server');
+    await page.waitFor(`playingId === ${late.id}`, 6000, 'the late song to start on the phone');
+    noErrors(page);
+  });
+
+  test('when a song should start: the time doesn\'t flicker between two minutes as answers arrive sooner or later, so its row stays', async () => {
+    const s = await start();
+    const page = await open(s, 'Alice');
+    const rounds = await page.eval(`(() => {
+      const real = Date.now, start = Math.ceil(real() / 60000) * 60000 - 100000, seen = new Set(), at = late => { Date.now = () => start + late; };
+      const ask = (elapsed, id = 1, duration = 100) => queueTimes({ current: { id, duration }, elapsed, paused: false, queue: [{ status: 'ready', duration: 60 }] }).starts[0];
+      try {
+        for (let i = 0; i < 20; i++) { at(i * 1000 + (i % 2 ? 80 : -80)); seen.add(ask(i)); }
+        at(20000); const moved = ask(50);
+        return [seen.size, Math.round((start + 100000 - moved) / 1000)];
+      } finally { Date.now = real; }
+    })()`);
+    assert.deepEqual(rounds, [1, 30], 'steady while the song plays on, and right again once someone moves through it');
+    noErrors(page);
+  });
+
+  test('typing a song name: a pop-up with what YouTube found, to pick from; Cancel and Escape add nothing; one already queued can\'t be picked; finding nothing says so', async () => {
+    const s = await start({ initial: { current: song(1, 'Playing now', 'Zed', { duration: 100000 }), queue: [song(2, 'a-ha live', 'Bob', { url: yt('aha_live001') })] } });
+    const page = await open(s, 'Alice');
+    const search = async text => { await page.type('#url', text); await page.submit('#addForm'); };
+    const box = () => page.eval(`document.getElementById('url').value`), searched = async () => (await s.state()).queue.length;
+    await search('a-ha Take On Me');
+    await page.waitFor(`document.querySelectorAll('#findList .find').length === 3`, 8000, 'three to pick from');
+    const rows = await page.eval(`[...document.querySelectorAll('#findList .find')].map(b => [b.querySelector('.findText').firstChild.textContent, b.querySelector('small').textContent, b.querySelector('.qlen').textContent, b.disabled])`);
+    assert.deepEqual(rows[0], ['a-ha - Take On Me (Official Video) [4K]', 'Channel aha_take001', '4:04', false], 'the best match first');
+    assert.deepEqual(rows[2], ['A-ha Take On Me live 2017', 'Channel aha_live001 · In the queue', '5:25', true], 'one that\'s already queued');
+    assert.ok(await page.eval(`document.activeElement === document.querySelector('#findList .find')`), 'Enter picks the first');
+    await page.eval(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))`);
+    assert.equal(await page.visible('#findModal'), false, 'Escape closes it');
+    assert.deepEqual([await box(), await searched()], ['a-ha Take On Me', 1], 'nothing added, and what you typed is still there to change');
+    await page.submit('#addForm');
+    await page.waitFor(`document.querySelectorAll('#findList .find').length === 3`, 8000, 'the same again');
+    await page.click('#findList .find:nth-child(2)');
+    await page.waitFor(`[...document.querySelectorAll('#queue li[data-id]')].some(li => li.textContent.includes('The Sun Always Shines'))`, 5000, 'the one picked, in the queue');
+    assert.deepEqual([await page.visible('#findModal'), await box()], [false, ''], 'the pop-up closes and the box is emptied');
+    await search('nothing');
+    await page.waitFor(`document.getElementById('findList').textContent === 'Couldn\\'t find anything for "nothing"'`, 8000, 'it to say so');
+    await page.click('#findCancel');
+    assert.deepEqual([await page.visible('#findModal'), await searched()], [false, 2], 'Cancel closes it, with nothing added');
+    noErrors(page);
+  });
+
   test('the queue: your own song is removed with a second click, and Undo in Activity brings it back; a song waiting on YouTube says when it tries again; a button whose request fails comes back; a link the browser won\'t copy is shown, selected, to copy by hand', async () => {
     const s = await start({ initial: { current: song(1, 'Playing now', 'Zed', { duration: 100000 }), queue: [song(2, 'Mine', 'Alice'), song(3, 'Held up', 'Bob', { status: 'failed', error: 'YouTube bot check', tries: 1, retryAt: Date.now() + 10 * 60000 }), song(4, 'Gone', 'Bob', { status: 'failed', error: 'Unavailable', tries: 3 })] } });
     const page = await open(s, 'Alice');
@@ -240,13 +314,14 @@ describe('the page in a browser', { skip: missing || false, concurrency: AT_ONCE
     await page.answer('*/retry', () => 500);
     assert.equal(await page.eval(`(b => { b.click(); return b.disabled; })(document.querySelector('#queue li[data-id="4"] .retry'))`), true, 'Retry waits for its answer');
     await page.waitFor(`(b => b && !b.disabled)(document.querySelector('#queue li[data-id="4"] .retry'))`, 5000, 'Retry to come back after its request failed');
+    await s.cookie('Bob');
     await page.click('#queue .del');
-    assert.ok(await page.eval(`document.querySelector('#queue .del').classList.contains('armed')`), 'the first click only arms it');
+    assert.ok(await page.eval(`(window.mine = document.querySelector('#queue li[data-id="2"]')).querySelector('.del').classList.contains('armed')`), 'the first click only arms it');
     await s.post('/remove', { id: 4, vote: true }, { as: 'Bob' });
     await page.waitFor(`document.querySelectorAll('#queue li[data-id]').length === 2`, 2500, 'another song to go meanwhile');
-    assert.ok(await page.eval(`document.querySelector('#queue .del').classList.contains('armed')`), 'it stays armed while other songs change');
+    assert.ok(await page.eval(`mine === document.querySelector('#queue li[data-id="2"]')`), 'its row stays as it is while other songs change, so it stays armed');
     await new Promise(r => setTimeout(r, 400));
-    await page.click('#queue .del');
+    await page.eval(`(b => { if (!b.classList.contains('armed')) b.click(); b._armedAt = 0; b.click(); })(mine.querySelector('.del'))`);
     await page.waitFor(`document.querySelectorAll('#queue li[data-id]').length === 1`, 5000, 'it to go');
     await page.click('#logTab');
     await page.waitFor(`!!document.querySelector('#log .undo')`, 5000, 'the Undo button');
@@ -255,6 +330,7 @@ describe('the page in a browser', { skip: missing || false, concurrency: AT_ONCE
     await page.answer('*/undo', () => (++undos === 1 ? 500 : 0));
     await page.click('#log .undo');
     await page.waitFor(`(b => b && !b.disabled && b.textContent === 'Undo')(document.querySelector('#log .undo'))`, 5000, 'Undo to come back after its request failed');
+    await page.waitFor(`/went wrong/.test(document.getElementById('notices').textContent)`, 3000, 'a notice saying it failed');
     await page.click('#log .undo');
     await page.waitFor(`document.querySelectorAll('#queue li[data-id]').length === 2`, 5000, 'it to come back');
     noErrors(page);

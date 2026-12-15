@@ -10,7 +10,7 @@
 **Watching together**
 
 - **Shared queue**: paste YouTube links (share links and Shorts too) or playlists, or just type a song name
-  (the best match of YouTube's top results goes in). People take turns, so one person's big playlist
+  and pick from what YouTube finds (up to 5, the best match first, so Enter takes that one). People take turns, so one person's big playlist
   doesn't keep everyone else waiting. A playlist link asks whether to add the whole playlist (up to 100
   songs) or just the one song. A song already queued or playing can't go in twice, and livestreams can't
   be played (a playlist's livestreams and premieres are left out). The queue holds up to 500 songs, and
@@ -119,6 +119,7 @@ Run them as the same user Couchwave runs as: on Linux, without `sudo`.
 | `node server.js --status` | How Couchwave is doing: whether it's running, who's online, what's playing, the queue, the DJ, the free disk space, the versions of yt-dlp, ffmpeg and Node.js, and whether there's a newer Couchwave. |
 | `node server.js --update` | Updates to the newest release: checks the download's checksum, tries the new version out first, keeps the old one in `data/update/previous`, and restarts Couchwave (going back if the new version doesn't start; if you start it by hand, start it again yourself). On Windows `update.cmd` does the same with a double-click. Not in a git copy (use `git pull`) or Docker. See [Updating](INSTALL.md#updating). |
 | `node server.js --version` | Shows which version of Couchwave this is. |
+| `node server.js --help` | Lists these commands. So does a command it doesn't know. |
 
 Nicknames ignore capitals and extra spaces (`lvj` is `LVJ`). Changing the room password in `config.json`
 also logs everyone out.
@@ -147,6 +148,8 @@ The DJ:
 - **Never rushes YouTube**: its first songs come straight away, then it reads at most one Mix every 10
   seconds (and 5 each time it tops up) until it has 10 queued, and never more than 60 Mixes an hour, however
   often its songs are voted out. It waits too while YouTube is pushing back.
+- **Stops when nobody is there**: once nobody has had Couchwave open for half an hour, it adds no more songs
+  (those already queued still play). It carries on as soon as someone is back.
 - **Queues its songs after everyone else's**, as "DJ" 🎧. Skipping or removing them is a vote, like any song.
   If one of its songs can't be downloaded, it drops it (Activity says why) and picks another.
 - **Only plays music**: YouTube has no Mix for other videos (music Shorts work, other Shorts don't). With

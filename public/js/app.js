@@ -47,6 +47,7 @@ async function pollOnce() {
   $('copyBtn').hidden = !nowUrl;
 
   $('queueCount').textContent = s.queue.length;
+  $('url').classList.toggle('invite', !s.current && !s.queue.length);
   const times = queueTimes(s);
   $('queueTotal').hidden = !times.total;
   $('queueTotal').innerHTML = !times.total ? ''
@@ -112,7 +113,10 @@ async function pollOnce() {
 
   upNext = s.next;
   if (endedId !== null) {
-    if (s.current && s.current.id === endedId) return;
+    if (s.current && s.current.id === endedId) {
+      if (silent && s.next && s.next.id !== endedId) startTrack(s.next, 0, true);
+      return;
+    }
     endedId = null;
   }
   if (!s.current) {
@@ -165,6 +169,10 @@ function listen() {
   events.onerror = () => { if (events.readyState !== EventSource.CLOSED) return; events = null; setTimeout(() => { if (joined) listen(); }, 5000); };
 }
 const live = () => events && events.readyState === EventSource.OPEN;
+function pollIfDue() {
+  const waiting = document.hidden && (silent || endedId !== null);
+  if (Date.now() - lastPoll > (live() && !waiting ? 10000 : 2000)) poll();
+}
 setInterval(() => { if (!live() || Date.now() - lastPoll > 10000) poll(); }, 2000);
 
 // ---------- Buttons and forms ----------

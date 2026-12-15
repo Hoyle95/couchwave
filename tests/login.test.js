@@ -271,6 +271,44 @@ test('--set-password: for a forgotten password. Old logins and password stop wor
   assert.match((await admin(s, '--delete-account', '  big al  ')).stdout, /"Big Al" is deleted/);
 });
 
+test('a file being read by something else while it is saved (Windows refuses to replace it): the command waits a moment and it works', async () => {
+  const s = await start();
+  await s.cookie('Bob');
+  const data = path.join(s.dir, 'data'), saving = () => fs.readdirSync(data).some(f => /^accounts\.json\..*\.tmp$/.test(f));
+  const reading = fs.openSync(path.join(data, 'accounts.json'), 'r');
+  let finished = false;
+  const letGo = (async () => {
+    while (!saving() && !finished) await new Promise(r => setTimeout(r, 1));
+    await new Promise(r => setTimeout(r, 20));
+    fs.closeSync(reading);
+  })();
+  const r = await admin(s, '--delete-account', 'Bob').finally(() => { finished = true; });
+  await letGo;
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /"Bob" is deleted/);
+  assert.ok(!saving(), 'nothing left behind');
+});
+
+test('a save that can\'t work at all: the command says nothing was changed, and leaves no half-written file; one from a save cut short goes when Couchwave starts', async () => {
+  const s = await start({ expectProblems: /accounts\.json/ });
+  await s.cookie('Bob');
+  const data = path.join(s.dir, 'data'), file = path.join(data, 'accounts.json'), halves = () => fs.readdirSync(data).filter(f => f.endsWith('.tmp'));
+  const breakIt = path.join(s.dir, 'cant-rename.js');
+  fs.writeFileSync(breakIt, `require('fs').renameSync = () => { throw Object.assign(new Error('EPERM: not permitted'), { code: 'EPERM' }); };`);
+  const r = await run(s.dir, ['--delete-account', 'Bob'], { env: { NODE_OPTIONS: `--require "${breakIt.replace(/\\/g, '/')}"` } });
+  assert.equal(r.status, 1, r.out);
+  assert.match(r.stdout, /^That didn't work \(EPERM.*\)\. Nothing was changed\.$/m);
+  assert.deepEqual(halves(), []);
+  assert.ok(!JSON.parse(fs.readFileSync(file, 'utf8')).bob.deleted, 'Bob is still there');
+  await s.stop();
+  const old = path.join(data, 'accounts.json.123-0a1b2c3d.tmp'), fresh = path.join(data, 'state.json.456-0a1b2c3d.tmp');
+  for (const f of [old, fresh]) fs.writeFileSync(f, '{');
+  fs.utimesSync(old, new Date(Date.now() - 120000), new Date(Date.now() - 120000));
+  await s.start();
+  assert.deepEqual(halves(), [path.basename(fresh)], 'one being written right now is left alone');
+  fs.rmSync(fresh);
+});
+
 test('look-alike nicknames: invisible characters, other widths and mixed alphabets don\'t make a second "Alice"', async () => {
   const s = await start();
   await join(s, { password: PASSWORD, name: 'Alice', own: 'secret1' });

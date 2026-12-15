@@ -261,6 +261,9 @@ test('/health, for uptime monitors and Docker: OK without logging in, and a prob
   fs.mkdirSync(s.statePath);
   await s.post('/chat', { text: 'this can\'t be saved' });
   assert.deepEqual(await health(), [503, { ok: false, problem: 'can\'t save to data/state.json: see data/server.log' }]);
+  const since = Date.now();
+  for (let i = 0; i < 8; i++) await s.post('/pause');
+  assert.ok(Date.now() - since < 2500, `while it fails, each try gives up at once, so nothing else waits (${Date.now() - since} ms)`);
   fs.rmdirSync(s.statePath);
   await s.post('/chat', { text: 'saved again' });
   assert.deepEqual(await health(), [200, { ok: true }], 'fixed: OK again');

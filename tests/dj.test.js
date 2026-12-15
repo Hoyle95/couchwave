@@ -32,13 +32,13 @@ describe('the DJ', { concurrency: AT_ONCE }, () => {
     assert.ok((await s.log()).includes('Bob: turned the DJ on'));
     assert.ok(!st.chat.some(m => /^!dj/i.test(m.text)), 'commands aren\'t posted as messages');
     await say(s, 'Cara', '!dj on');
-    assert.match((await s.state()).chat.at(-1).text, /already on/);
+    assert.ok((await s.state()).chat.some(m => m.by === 'DJ' && /already on/.test(m.text)));
     await say(s, 'Cara', '!dj off');
     st = await s.state();
     assert.equal(st.dj, false);
     assert.ok((await s.log()).includes('Cara: turned the DJ off'));
     await say(s, 'Cara', '!djembe lessons anyone?');
-    assert.equal((await s.state()).chat.at(-1).text, '!djembe lessons anyone?');
+    assert.ok((await s.state()).chat.some(m => m.by === 'Cara' && m.text === '!djembe lessons anyone?'), 'not a command, so it\'s posted');
     await s.restart();
     assert.equal((await s.state()).dj, false, 'off, after a restart');
     await say(s, 'Bob', '!dj on');
@@ -103,6 +103,28 @@ describe('the DJ', { concurrency: AT_ONCE }, () => {
     const r = reads(), within = span => r.filter(t => t < on + span).length;
     assert.ok(within(20 * GAP) <= 21, `a Mix at most every ${GAP} ms (at this clock): ${within(20 * GAP)} in the first ${20 * GAP} ms, of ${r.length} reads`);
     assert.ok(within(HOUR) <= 60, `no more than 60 in the first hour (at this clock): ${within(HOUR)}`);
+  });
+
+  test('YouTube asks it to slow down: it waits like the downloads do, without saying it has run out of songs', async () => {
+    const s = await start({ here: {}, history: ['rate_000001', 'rate_000002', 'rate_000003'].map(id => ({ url: yt(id), title: `Song ${id}`, by: 'Alice', t: Date.now() })) });
+    const mixes = () => { try { return fs.readFileSync(path.join(s.dir, 'mix-requests.log'), 'utf8').trim().split('\n').length; } catch { return 0; } };
+    await say(s, 'Alice', '!dj on');
+    await waitFor(async () => (await s.log()).some(l => l.startsWith('server: YouTube asked Couchwave to slow down')), 8000, 'YouTube to push back');
+    await sleep(secs(35));
+    assert.equal(mixes(), 1, 'it asked once, and not again during the pause');
+    assert.ok(!(await s.state()).chat.some(m => /run out/.test(m.text)), 'it hasn\'t run out: it couldn\'t ask');
+  });
+
+  test('nobody here for half an hour: it stops adding songs, and carries on as soon as someone is back', async () => {
+    const played = { url: yt('alic_000001'), title: 'Song alic_000001', by: 'Alice', t: Date.now() }, longAgo = Date.now() - 31 * 60000;
+    const s = await start({ here: { Alice: longAgo }, history: [played] });
+    fs.writeFileSync(path.join(s.dir, 'data', 'dj.json'), '{"on":true}');
+    await s.restart();
+    const queue = () => JSON.parse(fs.readFileSync(s.statePath, 'utf8')).queue;
+    await sleep(secs(12));
+    assert.ok(!fs.existsSync(path.join(s.dir, 'mix-requests.log')), 'YouTube isn\'t asked for anything');
+    assert.deepEqual(queue(), []);
+    await waitFor(async () => (await djSongs(s)).length > 0, 8000, 'songs once Alice looks in');
   });
 
   test('run out of ideas: asks in the chat (once), and carries on as soon as someone adds a song', async () => {

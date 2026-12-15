@@ -25,6 +25,20 @@ test('--status: whether it\'s running, who\'s online, what\'s playing, the queue
   assert.match(r.stdout, /^Couchwave v\S+ isn't running\.\nSaved: 1 song in the queue, 0 in the played history\.$/m);
 });
 
+test('a command it doesn\'t know (or --help): the list of commands, instead of starting a second Couchwave', async () => {
+  const copy = appCopy();
+  try {
+    const wrong = await run(copy.dir, ['--delete-acount', 'Bob'], { timeout: 10000 });
+    assert.equal(wrong.status, 1, wrong.out);
+    assert.match(wrong.stdout, /^Couchwave doesn't know the command "--delete-acount"\. Nothing was changed\.$/m);
+    assert.match(wrong.stdout, /^ {2}node server\.js --delete-account$/m);
+    const help = await run(copy.dir, ['--help'], { timeout: 10000 });
+    assert.equal(help.status, 0, help.out);
+    assert.match(help.stdout, /^To start Couchwave: node server\.js\n/);
+    assert.ok(!fs.existsSync(path.join(copy.dir, 'config.json')), 'it never started');
+  } finally { copy.clean(); }
+});
+
 test('--clear: the chat, Activity or played history, any or all of them, with Couchwave on or off', async () => {
   const s = await start({ initial: { history: [{ url: yt('hist_000002'), title: 'Played before', by: 'Zed', t: Date.now() }] } });
   await s.post('/chat', { text: 'hello' }, { as: 'Bob' });

@@ -21,12 +21,50 @@ function askPlaylist(hasVideo) {
   });
 }
 
+// ---------- Choosing from what a search found ----------
+function chooseSong(query) {
+  const modal = $('findModal'), list = $('findList'), stop = new AbortController();
+  list.innerHTML = '<div class="empty">Searching YouTube…</div>';
+  modal.hidden = false;
+  $('findCancel').focus();
+  return new Promise(resolve => {
+    const close = answer => {
+      if (modal.hidden) return;
+      modal.hidden = true;
+      stop.abort();
+      document.removeEventListener('keydown', onKey);
+      $('url').focus();
+      resolve(answer);
+    };
+    const onKey = e => { if (e.key === 'Escape') close(null); };
+    document.addEventListener('keydown', onKey);
+    $('findCancel').onclick = () => close(null);
+    modal.onclick = e => { if (e.target === modal) close(null); };
+    list.onclick = e => { const b = e.target.closest('.find'); if (b && !b.disabled) close(b.dataset.url); };
+    fetch('/search', { method: 'POST', body: JSON.stringify({ q: query }), signal: stop.signal }).catch(() => null).then(async r => {
+      const found = r && r.ok ? await r.json().catch(() => null) : null, why = found ? '' : await failText(r);
+      if (modal.hidden || stop.signal.aborted) return;
+      if (!found) { list.innerHTML = `<div class="empty">${esc(why)}</div>`; return; }
+      list.innerHTML = found.songs.map(s => `
+        <button type="button" class="find" data-url="${esc(s.url)}"${s.here ? ' disabled' : ''}>
+          <span class="qthumb">${icon('music')}<img class="thumb" src="${esc(ytThumbSmall(s.url))}" alt="" referrerpolicy="no-referrer"><span class="qlen">${fmt(s.duration)}</span></span>
+          <span class="findText">${esc(s.title)}<small>${esc([s.channel, s.here].filter(Boolean).join(' · '))}</small></span>
+        </button>`).join('');
+      (list.querySelector('.find:not(:disabled)') || $('findCancel')).focus();
+    });
+  });
+}
+
 let adding = false;
 async function add(e) {
   e.preventDefault();
-  const input = $('url'), link = input.value.trim();
-  if (adding || !link) return;
-  let playlist = false;
+  const input = $('url'), typed = input.value.trim();
+  if (adding || !typed || !$('findModal').hidden) return;
+  let playlist = false, link = typed;
+  if (!/^(https?:\/\/|((www|m|music)\.)?(youtube\.com|youtu\.be)\/)/i.test(typed)) {
+    link = await chooseSong(typed);
+    if (!link) return;
+  }
   if (/^https?:\/\//i.test(link) && /[?&]list=/.test(link)) {
     const choice = await askPlaylist(/[?&]v=|youtu\.be\/[\w-]{11}/.test(link));
     if (!choice) return;
@@ -37,10 +75,10 @@ async function add(e) {
     const r = await fetch('/add', { method: 'POST', body: JSON.stringify({ url: link, playlist }) }).catch(() => null);
     if (!r || !r.ok) {
       const why = await failText(r);
-      if (/^(That link looks cut off|Not a YouTube link)/.test(why) && input.value.trim() === link) { input.value = ''; input.focus(); }
+      if (/^(That link looks cut off|Not a YouTube link)/.test(why) && input.value.trim() === typed) { input.value = ''; input.focus(); }
       return notice(why);
     }
-    if (input.value.trim() === link) input.value = '';
+    if (input.value.trim() === typed) input.value = '';
     poll();
   } finally { adding = false; }
 }
@@ -85,7 +123,7 @@ const undoSeen = {};
 $('log').onclick = e => {
   const b = e.target.closest('.undo');
   if (b && Date.now() - (undoSeen[b.dataset.undo] || 0) < 1500) return;
-  if (b) { b.disabled = true; b.textContent = '…'; post('/undo', { id: +b.dataset.undo }).then(r => { if (!r || !r.ok) { b.disabled = false; b.textContent = 'Undo'; } return poll(); }); }
+  if (b) { b.disabled = true; b.textContent = '…'; post('/undo', { id: +b.dataset.undo }).then(async r => { if (!r || !r.ok) { b.disabled = false; b.textContent = 'Undo'; notice(await failText(r)); } return poll(); }); }
 };
 $('history').onclick = e => {
   const copy = e.target.closest('.copy'), again = e.target.closest('.requeue'), like = e.target.closest('.like');
@@ -148,9 +186,13 @@ $('queue').onclick = e => {
   post('/remove', { id: +li.dataset.id }).then(r => { if (!r || !r.ok) li.style.opacity = ''; poll(); });
 };
 
+let songEnd = { id: null, at: 0 };
 function queueTimes(s) {
-  const now = Date.now(), starts = [];
-  let at = s.current ? Math.max(0, (s.current.duration || 0) - s.elapsed) : 0, sure = !s.paused, total = 0, unknown = false;
+  const left = s.current ? Math.max(0, (s.current.duration || 0) - s.elapsed) : 0, starts = [];
+  let now = Date.now() + left * 1000;
+  if (s.current && !s.paused && songEnd.id === s.current.id && Math.abs(now - songEnd.at) < 2000) now = songEnd.at;
+  songEnd = { id: s.current && !s.paused ? s.current.id : null, at: now };
+  let at = 0, sure = !s.paused, total = 0, unknown = false;
   for (const q of s.queue) {
     if (q.status === 'failed') { starts.push(null); continue; }
     starts.push(sure ? now + at * 1000 : null);
