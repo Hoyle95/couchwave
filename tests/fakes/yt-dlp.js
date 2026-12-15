@@ -75,7 +75,8 @@ if (args.includes('--flat-playlist')) {
       console.error('ERROR: [youtube:search] HTTP Error 429: Too Many Requests');
       process.exit(1);
     } else if (q.startsWith('five')) {
-      for (let k = 1; k <= 5; k++) row((k + q.replace(/\W/g, '') + '0000000000').slice(0, 11), '200', `${q} - result ${k}`);
+      const tag = q.slice(4).replace(/\W/g, '').padStart(9, '0').slice(-9);
+      for (let k = 1; k <= 5; k++) row(`${k}v${tag}`, '200', `${q} - result ${k}`);
     } else if (q.startsWith('toolong')) {
       row('toolong0001', '14400', `${q} (4 hours)`);
       row('toolong0002', 'NA', `${q} (live)`, 'NA', 'is_live');
