@@ -1,7 +1,7 @@
 // ---------- Adding, downloading and removing songs ----------
 const { test, describe, after } = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('fs'), path = require('path');
+const fs = require('fs'), path = require('path'), http = require('http');
 const { testServers, song, yt, waitFor, sleep, secs, AT_ONCE } = require('./helpers');
 
 const servers = testServers({ after });
@@ -115,12 +115,31 @@ test('a song name shows "Searching" in the queue straight away, and keeps its pl
   assert.ok(found(q[0], 'slow one') && found(q[1], 'fast two'), 'in the order asked, though "fast two" was found first: ' + q.map(x => x.url).join(', '));
 });
 
-test('lots of searches and playlists at once: YouTube is read 3 at a time, the rest wait their turn; a full queue (500 songs) takes no more', async () => {
+test('lots of searches and playlists at once: YouTube is read 3 at a time, the rest wait their turn; a search given up on in the pop-up stops (or never starts); a full queue (500 songs) takes no more', async () => {
   const s = await start();
+  const cookie = await s.cookie('Alice');
+  const giveUp = (q, after) => new Promise(done => {
+    const r = http.request({ host: '127.0.0.1', port: s.port, path: '/search', method: 'POST', headers: { Cookie: cookie } }, () => {});
+    r.on('error', done);
+    r.end(JSON.stringify({ q }));
+    setTimeout(() => { r.destroy(); done(); }, after);
+  });
+  const reads = () => { try { return fs.readFileSync(path.join(s.dir, 'list-reads.log'), 'utf8').trim().split('\n').map(Number); } catch { return []; } };
+  const since = Date.now();
+  await giveUp('slow given up', 300);
+  const alive = pid => { try { process.kill(pid, 0); return true; } catch { return false; } };
+  await waitFor(() => !fs.readdirSync(s.dir).some(f => f.startsWith('reading-') && alive(Number(f.slice(8)))), 1200, 'the search to stop as soon as the pop-up is closed');
+  assert.ok(Date.now() - since < 1300, 'well before it would have finished');
+  const bobs = s.post('/search', { q: 'slow same song' }, { as: 'Bob' });
+  await giveUp('slow same song', 300);
+  const bob = await bobs;
+  assert.deepEqual([bob.status, bob.json?.songs?.[0]?.title], [200, 'slow same song - top result'], 'someone else searching for the same thing still gets their answer');
   for (let i = 0; i < 7; i++) await s.post('/add', { url: `slow search ${i}` }, { as: i < 4 ? 'Alice' : 'Bob' });
+  await giveUp('slow never started', 100);
   await waitFor(async () => (await s.state()).queue.every(x => x.status !== 'searching'), 10000, 'all seven searches');
-  const already = fs.readFileSync(path.join(s.dir, 'list-reads.log'), 'utf8').trim().split('\n').map(Number);
-  assert.equal(already.length, 7);
+  await sleep(500);
+  const already = reads().slice(3);
+  assert.equal(already.length, 7, 'the one given up on while it waited its turn never read YouTube');
   assert.ok(Math.max(...already) <= 2, `at most 3 at once (how many were already reading as each started: ${already})`);
   const full = await servers({ initial: { ...playing, queue: Array.from({ length: 499 }, (_, i) => ({ id: i + 2, url: yt(`full_${String(i).padStart(6, '0')}`), title: `Queued ${i}`, by: 'Bob', status: 'failed', error: 'Unavailable' })) } });
   assert.equal((await full.post('/add', { url: yt('plist_00001') + '&list=PLtest', playlist: true })).status, 204);

@@ -25,7 +25,8 @@ if (args.includes('-U')) {
 
 if (args.includes('--flat-playlist')) {
   const mine = `reading-${process.pid}`;
-  fs.appendFileSync('list-reads.log', `${fs.readdirSync('.').filter(f => f.startsWith('reading-')).length}\n`);
+  const alive = pid => { try { process.kill(pid, 0); return true; } catch { return false; } };
+  fs.appendFileSync('list-reads.log', `${fs.readdirSync('.').filter(f => f.startsWith('reading-') && alive(Number(f.slice(8)))).length}\n`);
   fs.writeFileSync(mine, '');
   process.on('exit', () => fs.rmSync(mine, { force: true }));
   const max = Number(args[args.indexOf('--playlist-end') + 1]) || Infinity;
