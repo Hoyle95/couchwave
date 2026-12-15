@@ -32,6 +32,7 @@ Changes to Couchwave, newest first. "Unreleased" is what's been added since the 
 - **The DJ stops adding songs once nobody has had Couchwave open for half an hour**, and carries on when someone
   is back. Before, it played and downloaded all night to an empty room.
 - The page's footer credits the designer only, without naming the AI model used.
+- The setup guide and the feature list are shorter and up to date, with new screenshots.
 - **Couchwave no longer counts servers.** The daily message you could switch on with `countMe` is gone, and so is
   the installer's question about it. Everything it collected is deleted. If `countMe` is in your config.json you
   can take it out, but leaving it there does no harm.

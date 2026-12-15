@@ -4,16 +4,15 @@
 
 <p align="center"><b>Watch YouTube together with your friends, from your own computer.</b></p>
 
-Couchwave is a watch party you host yourself. Paste a YouTube link or just type what you want to hear, and
-it joins a shared queue where everyone takes turns. Videos play in sync on every screen, with chat, emoji
-reactions and votes to skip, on a laptop or a phone. A DJ keeps the music going when the queue runs dry,
-and every song plays at an even volume.
+Couchwave is a watch party you host yourself. Paste a YouTube link, or search and pick, and it joins a shared
+queue where everyone takes turns. Videos play in sync on every screen, laptop or phone, with chat, GIFs,
+emoji reactions and votes to skip. A DJ keeps the music going when the queue runs dry, at an even volume.
 
-Set it up once and leave it: Couchwave keeps yt-dlp up to date, retries stuck downloads, won't fill your
-disk, and tells you when there's a new version. Everyone has their own nickname and password, and password
-guessing is shut down. All it needs is Node.js, yt-dlp and ffmpeg: no database, no npm packages.
+Set it up once and leave it: it keeps yt-dlp up to date, retries stuck downloads, won't fill your disk, and
+tells you when there's a new version. Everyone has their own nickname and password. All it needs is Node.js,
+yt-dlp and ffmpeg: no database, no npm packages.
 
-![Couchwave in a browser: a video playing with emoji reactions floating over it, a skip vote in progress, online friends and the chat with GIFs on the right (with Activity a tab away), and below them the history of songs played with their thumbnails and lengths, and the queue](docs/screenshot.png)
+![Couchwave in a browser: the search bar, a video playing with emoji reactions floating over it and a skip vote in progress, four friends online and the chat with GIFs on the right (with Activity a tab away), and below them the history of songs played and the queue, each with its picture, length and channel](docs/screenshot.png)
 
 <p align="center">
   <b><a href="docs/INSTALL.md">Getting started and setup guide</a></b>
@@ -37,10 +36,10 @@ irm https://raw.githubusercontent.com/Hoyle95/couchwave/main/install.ps1 | iex
 curl -fsSL https://raw.githubusercontent.com/Hoyle95/couchwave/main/install.sh | bash
 ```
 
-It installs what Couchwave needs, makes it start with the computer, starts it, and shows you its address and
-room password. To update later, double-click `update.cmd` (Windows) or run `node server.js --update`. More in
-the [setup guide](docs/INSTALL.md#one-line-install). Running Docker on a NAS or home server? See
-[Docker](docs/INSTALL.md#docker).
+It installs what Couchwave needs, makes it start with the computer, and shows its address and room password.
+To update, double-click `update.cmd` (Windows) or run `node server.js --update`. More in the
+[setup guide](docs/INSTALL.md#one-line-install), including [Docker](docs/INSTALL.md#docker) for a NAS or home
+server.
 
 ## Feedback
 
@@ -48,7 +47,7 @@ Ideas or bugs: [open an issue](https://github.com/Hoyle95/couchwave/issues).
 
 ## Credits
 
-- Designed by [Matt Hoyle](https://matthoyle.me/), built with Claude Opus 5.5, and reviewed by many other AI models. 
+- Designed by [Matt Hoyle](https://matthoyle.me/), built with Claude Opus 5.5, and reviewed by many other AI models.
 - The screenshots show [Big Buck Bunny](https://peach.blender.org/) and other
   [Blender open movies](https://studio.blender.org/films/), © Blender Foundation, under the
   Creative Commons Attribution licence (CC BY).
