@@ -1,0 +1,125 @@
+/* ---------- The Cinema theme, on top of style.css (which alone is Legacy) ---------- */
+@font-face { font-family: Limelight; font-display: swap; src: url(/fonts/limelight.woff2) format('woff2'); }
+:root {
+  --bg: var(--L, #f2a7b5) var(--D, #0b3036); --fold: var(--L, #d97f92) var(--D, #051c21); --sheen: var(--L, #f9c3cc) var(--D, #124049);
+  --surface: var(--L, #fff8e8) var(--D, #0a171c); --surface2: var(--L, #f6e8cc) var(--D, #16292f); --border: var(--L, #dfc9a0) var(--D, #27424a);
+  --fg: var(--L, #33101c) var(--D, #fff3d9); --muted: var(--L, #7b5560) var(--D, #93aaac); --soft: var(--L, #5b323e) var(--D, #cfd8d0);
+  --accent: var(--L, #b0184a) var(--D, #ffcf5e); --accent2: var(--accent); --on: var(--L, #fff8e8) var(--D, #38200a); --edge: var(--L, #730c2e) var(--D, #b57a1c);
+  --glow1: var(--L, #b0184a33) var(--D, #ffcf5e3d); --glow2: transparent;
+  --ok: var(--L, #0b6e54) var(--D, #6fdcc0); --warn: var(--L, #8a5200) var(--D, #ffc14d); --err: var(--L, #b3142c) var(--D, #ff8c9c); --like: var(--L, #0f6b66) var(--D, #1d8a84);
+  --shadow: var(--L, 0 14px 34px #5b1a2c40) var(--D, 0 14px 34px #000a); --name-l: var(--L, 32%) var(--D, 72%);
+  --ticket: var(--L, #ffd97a) var(--D, #4a1230); --perf: var(--L, #a8761a) var(--D, #a34a75);
+  --show: Limelight, Georgia, serif;
+  --curtain: repeating-linear-gradient(90deg, var(--fold) 0, var(--bg) 26px, var(--sheen) 46px, var(--bg) 62px, var(--fold) 96px);
+}
+
+/* ---------- Base ---------- */
+body { background: var(--curtain); }
+button { color: var(--on); background: var(--accent); border-radius: 9px; box-shadow: 0 3px 0 var(--edge); }
+button:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--edge); }
+button:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+.ghost, .iconbtn, .tab, .find, .emoji-grid button, .gifItem, #swatches button, #unmute { box-shadow: none; }
+.ghost { border-color: transparent; }
+.iconbtn { border-radius: 9px; }
+input:not([type=range]) { border-color: transparent; border-radius: 9px; }
+input::placeholder { color: var(--muted); opacity: 1; }
+input[type=range]::-webkit-slider-thumb { background: var(--fg); }
+input[type=range]::-moz-range-thumb { background: var(--fg); }
+.card { border-color: transparent; border-radius: 14px; box-shadow: var(--shadow); }
+.card h3 { font: 400 21px/1.2 var(--show); letter-spacing: 0; text-transform: none; color: var(--fg); }
+.count { font: 600 13px/1.5 Inter, system-ui, sans-serif; border-color: transparent; }
+.qtotal { font-family: Inter, system-ui, sans-serif; }
+.pop { border-color: var(--border); border-radius: 14px; }
+.pop-title { font-size: 13px; letter-spacing: 0; text-transform: none; }
+footer { width: fit-content; margin: 16px auto 0; padding: 12px 22px; border-radius: 14px; background: var(--surface); }
+
+/* ---------- Header ---------- */
+.logo { border-radius: 50%; color: var(--on); background: var(--accent); box-shadow: 0 3px 0 var(--edge); }
+.logo svg { width: 32px; height: 32px; }
+.brand h1, .overlay h1 { font: 400 38px/1 var(--show); letter-spacing: 0; }
+.me, #theme { border-color: transparent; border-radius: 12px; box-shadow: var(--shadow); }
+#logoutBtn { border-radius: 9px; box-shadow: none; color: var(--soft); background: var(--surface2); }
+
+.brand h1 { font-size: clamp(26px, 9vw, 38px); }
+
+/* ---------- The marquee: the player's card, with bulbs round its edge ---------- */
+.layout > main > .card {
+  --surface: var(--L, #0f625e) var(--D, #74163f); --surface2: var(--L, #0a4a47) var(--D, #560c2c); --border: var(--L, #2f8580) var(--D, #9a3560);
+  --fg: #fff6df; --soft: #fbe6c8; --muted: var(--L, #b4d8d2) var(--D, #eeb4c8); --accent: #ffcf5e; --accent2: #ffcf5e; --on: #38200a; --edge: #b57a1c; --glow1: #ffcf5e40; --err: #ffb0ba; --ok: #9df0d8;
+  --bulbs: radial-gradient(circle, #fff7d6 0 2px, #ffcf5e 2.5px 3.5px, #ffcf5e33 4px, #ffcf5e00 7px);
+  color: var(--fg);
+  background: var(--bulbs) 0 0 / 17px 17px space no-repeat, var(--bulbs) 0 100% / 17px 17px space no-repeat,
+    var(--bulbs) 0 0 / 17px 17px no-repeat space, var(--bulbs) 100% 0 / 17px 17px no-repeat space, var(--surface);
+  background-origin: border-box;
+}
+body.fs main > .card { --bulbs: none; }
+.player { border-radius: 6px; }
+#unmute { color: #fff; background: #000a; border-radius: 0; }
+#pp { box-shadow: 0 3px 0 var(--edge); }
+#idle, .player.audioMode #audioCard {
+  color: #fff3d9;
+  background: radial-gradient(ellipse 46% 60% at 50% 48%, #ffd98a4d, #ffd98a14 60%, #0000 72%), linear-gradient(#0000 80%, #0009),
+    repeating-linear-gradient(90deg, #3d0719 0, #8a1840 22px, #a92350 34px, #8a1840 48px, #3d0719 72px);
+}
+#idle > div { max-width: 440px; font-size: 16px; font-weight: 600; text-shadow: 0 1px 6px #0009; }
+#idle svg, #audioCard svg { width: 104px; height: 104px; color: #ffcf5e; opacity: 1; }
+#audioCard span { color: #ffe3c4; }
+@media (max-width: 640px) { #idle svg, #audioCard svg { width: 56px; height: 56px; } #idle > div { font-size: 14px; } }
+
+/* ---------- The kiosk: who's online, under an awning ---------- */
+aside > .card:first-child {
+  --stripe: var(--L, #b0184a) var(--D, #a92350); --cloth: var(--L, #f9c3cc) var(--D, #f4d9b0);
+  padding-top: 34px;
+  background: linear-gradient(90deg, var(--stripe) 50%, var(--cloth) 0) 0 0 / 48px 12px repeat-x,
+    radial-gradient(circle at 12px 12px, var(--stripe) 11.5px, #0000 12px) 0 0 / 48px 25px repeat-x,
+    radial-gradient(circle at 36px 12px, var(--cloth) 11.5px, #0000 12px) 0 0 / 48px 25px repeat-x, var(--surface);
+  background-origin: border-box;
+}
+body.fs aside > .card:first-child { background: none; }
+#users li { border-color: transparent; }
+#users li.djOn { border-color: var(--muted); }
+.tab { border-radius: 0; background: none; color: var(--muted); }
+#log li { border-bottom-style: dotted; }
+
+/* ---------- History: a strip of film ---------- */
+#history { gap: 0; }
+#history li:not(.empty) { flex-basis: 180px; }
+#history a, #history a:hover {
+  --hole: var(--L, #fff8e8) var(--D, #3b5a61);
+  padding: 15px 4px; border-radius: 0;
+  background: linear-gradient(90deg, #0000 3px, var(--hole) 3px 9px, #0000 9px) 0 4px / 12px 7px repeat-x,
+    linear-gradient(90deg, #0000 3px, var(--hole) 3px 9px, #0000 9px) 0 calc(100% - 4px) / 12px 7px repeat-x, var(--L, #2a1219) var(--D, #000);
+}
+#history li:first-child a { border-radius: 6px 0 0 6px; }
+#history li:last-child a { border-radius: 0 6px 6px 0; }
+#history .hthumb { border-radius: 3px; background: #ffffff14; }
+#history .hlen { right: 9px; bottom: 20px; }
+#history .htitle, #history .hmeta { margin-inline: 4px 12px; }
+
+/* ---------- Up next: tickets ---------- */
+#queue { display: grid; gap: 7px; }
+#queue li:not(.empty):nth-child(n) {
+  --surface2: var(--L, #ffeab3) var(--D, #64203f); --surface: var(--surface2); --border: var(--perf);
+  --muted: var(--L, #6b4a10) var(--D, #e3b0c6); --fg: var(--L, #33101c) var(--D, #fff3d9); --ok: var(--L, #0a5a45) var(--D, #8cebd2); --err: var(--L, #a30f27) var(--D, #ffa3b0); --warn: var(--L, #734300) var(--D, #ffcf5e);
+  padding: 10px 20px; border-radius: 6px;
+  background: linear-gradient(var(--perf) 55%, #0000 0) 52px 0 / 2px 9px repeat-y, var(--ticket);
+  -webkit-mask: radial-gradient(circle at 0 50%, #0000 7.5px, #000 8px) 0 0 / 51% 100% no-repeat, radial-gradient(circle at 100% 50%, #0000 7.5px, #000 8px) 100% 0 / 51% 100% no-repeat;
+  mask: radial-gradient(circle at 0 50%, #0000 7.5px, #000 8px) 0 0 / 51% 100% no-repeat, radial-gradient(circle at 100% 50%, #0000 7.5px, #000 8px) 100% 0 / 51% 100% no-repeat;
+}
+#queue .num { margin-right: 10px; font: 400 22px/1 var(--show); color: var(--fg); }
+.qthumb { border-radius: 4px; }
+@media (max-width: 640px) { #queue li:not(.empty):nth-child(n) { background: var(--ticket); } #queue .num { margin-right: 0; } }
+
+/* ---------- Pop-ups ---------- */
+.find { border-color: transparent; border-radius: 9px; background: var(--surface2); color: var(--fg); }
+.find > svg { color: var(--on); }
+.notice { border-left-width: 1px; border-color: var(--err); border-radius: 9px; }
+
+/* ---------- Join screen ---------- */
+.overlay { background: var(--curtain); }
+.joinCard { max-width: 392px; padding: 24px 20px; border-radius: 14px; background: var(--surface); box-shadow: var(--shadow); }
+.overlay h1 { font-size: 46px; }
+.overlay .logo { border-radius: 50%; }
+.joinGroup { border: 0; border-top: 2px dashed var(--border); border-radius: 0; padding: 14px 0 4px; }
+.joinGroup legend { float: left; margin: 0; padding: 0; font: 400 20px/1.2 var(--show); letter-spacing: 0; text-transform: none; color: var(--fg); }
+@media (hover: none) { .editAv .editOv { color: var(--on); } }

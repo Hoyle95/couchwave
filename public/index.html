@@ -5,13 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Couchwave</title>
 <meta name="description" content="Watch YouTube together with friends: a shared queue, synced playback, chat and reactions.">
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><defs><linearGradient id='g' x2='1' y2='1'><stop offset='0' stop-color='%23ff3d5a'/><stop offset='1' stop-color='%23ff8a3d'/></linearGradient></defs><rect width='64' height='64' rx='16' fill='url(%23g)'/><g fill='%23fff' transform='translate(8 6.5) scale(2)'><rect x='1' y='9.5' width='4' height='10' rx='2'/><rect x='19' y='9.5' width='4' height='10' rx='2'/><rect x='1' y='14' width='22' height='5.5' rx='2'/><rect x='3.2' y='18' width='2' height='3' rx='.8'/><rect x='18.8' y='18' width='2' height='3' rx='.8'/><rect x='5.8' y='6' width='2' height='9' rx='1'/><rect x='8.4' y='4.5' width='2' height='10.5' rx='1'/><rect x='11' y='5.5' width='2' height='9.5' rx='1'/><rect x='13.6' y='7.5' width='2' height='7.5' rx='1'/><rect x='16.2' y='6.5' width='2' height='8.5' rx='1'/></g></svg>">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><defs><linearGradient id='g' x2='1' y2='1'><stop offset='0' stop-color='%23d8f34e'/><stop offset='1' stop-color='%234fd16b'/></linearGradient></defs><rect width='64' height='64' rx='16' fill='url(%23g)'/><g fill='%2310240c' transform='translate(8 6.5) scale(2)'><rect x='1' y='9.5' width='4' height='10' rx='2'/><rect x='19' y='9.5' width='4' height='10' rx='2'/><rect x='1' y='14' width='22' height='5.5' rx='2'/><rect x='3.2' y='18' width='2' height='3' rx='.8'/><rect x='18.8' y='18' width='2' height='3' rx='.8'/><rect x='5.8' y='6' width='2' height='9' rx='1'/><rect x='8.4' y='4.5' width='2' height='10.5' rx='1'/><rect x='11' y='5.5' width='2' height='9.5' rx='1'/><rect x='13.6' y='7.5' width='2' height='7.5' rx='1'/><rect x='16.2' y='6.5' width='2' height='8.5' rx='1'/></g></svg>">
 <link rel="manifest" href="/manifest.json">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
-<meta name="theme-color" id="themeColor" content="#0c0c11">
+<meta name="theme-color" id="themeColor" content="#0d0d0f">
 <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
-<script src="/js/theme.js"></script>
 <link rel="stylesheet" href="/css/style.css">
+<link rel="stylesheet" href="/css/cinema.css" data-sheet="cinema">
+<link rel="stylesheet" href="/css/modern.css" data-sheet="modern">
+<script src="/js/theme.js"></script>
 </head>
 <body>
 
@@ -31,6 +33,7 @@
   <symbol id="i-vol" viewBox="0 0 24 24"><path d="M4 9.5v5a1 1 0 0 0 1 1h3l4.4 3.6a1 1 0 0 0 1.6-.8V5.7a1 1 0 0 0-1.6-.8L8 8.5H5a1 1 0 0 0-1 1zM16.5 8.5a1 1 0 0 1 1.4.1 5.5 5.5 0 0 1 0 6.8 1 1 0 1 1-1.5-1.3 3.5 3.5 0 0 0 0-4.2 1 1 0 0 1 .1-1.4z"/></symbol>
   <symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9.5v5a1 1 0 0 0 1 1h3l4.4 3.6a1 1 0 0 0 1.6-.8V5.7a1 1 0 0 0-1.6-.8L8 8.5H5a1 1 0 0 0-1 1zM16.3 9.3a1 1 0 0 1 1.4 0L19 10.6l1.3-1.3a1 1 0 1 1 1.4 1.4L20.4 12l1.3 1.3a1 1 0 0 1-1.4 1.4L19 13.4l-1.3 1.3a1 1 0 0 1-1.4-1.4l1.3-1.3-1.3-1.3a1 1 0 0 1 0-1.4z"/></symbol>
   <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></g></symbol>
+  <symbol id="i-theme" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 2.500a9.500 9.500 0 1 0 0 19c1.500 0 2.400-1.100 2.400-2.300 0-1.500-1.200-1.900-1.200-3.100 0-1 .8-1.700 1.900-1.700h2.300c2.500 0 4.100-1.700 4.100-4.100 0-4.500-4.200-7.800-9.500-7.800zM6.800 10.800a1.500 1.500 0 1 0 0 3 1.500 1.500 0 0 0 0-3zm2.400-4.600a1.500 1.500 0 1 0 0 3 1.500 1.500 0 0 0 0-3zm5.600 0a1.500 1.500 0 1 0 0 3 1.500 1.500 0 0 0 0-3z"/></symbol>
   <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a.6.6 0 0 0-.8-.7A9.5 9.5 0 1 0 21.2 15a.6.6 0 0 0-.7-.8z"/></symbol>
   <symbol id="i-logout" viewBox="0 0 24 24"><path d="M10 4a1 1 0 0 1 0 2H6v12h4a1 1 0 1 1 0 2H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zm5.3 3.3a1 1 0 0 1 1.4 0l4 4a1 1 0 0 1 0 1.4l-4 4a1 1 0 0 1-1.4-1.4l2.3-2.3H10a1 1 0 1 1 0-2h7.6l-2.3-2.3a1 1 0 0 1 0-1.4z"/></symbol>
   <symbol id="i-copy" viewBox="0 0 24 24"><path d="M9 3h9a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3h-1v-2h1a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1H9a1 1 0 0 0-1 1v1H6V6a3 3 0 0 1 3-3zM6 8h9a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3v-7a3 3 0 0 1 3-3zm0 2a1 1 0 0 0-1 1v7a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-7a1 1 0 0 0-1-1z"/></symbol>
@@ -155,7 +158,22 @@
         </div>
         <button id="logoutBtn" data-click="logout" title="Log out" aria-label="Log out"><svg><use href="#i-logout"/></svg></button>
       </div>
-      <button id="theme" class="ghost" data-click="toggleTheme" title="Switch light / dark"></button>
+      <div class="themeWrap">
+        <button id="theme" class="ghost" data-click="toggleThemePop" aria-expanded="false" aria-controls="themePop" title="Change the theme" aria-label="Change the theme"><svg><use href="#i-theme"/></svg></button>
+        <div id="themePop" class="pop" hidden>
+          <div class="pop-title">Light or dark</div>
+          <div class="picks">
+            <button type="button" class="ghost pick" data-click="pickMode" data-mode="light"><svg><use href="#i-sun"/></svg>Light</button>
+            <button type="button" class="ghost pick" data-click="pickMode" data-mode="dark"><svg><use href="#i-moon"/></svg>Dark</button>
+          </div>
+          <div class="pop-title">Theme</div>
+          <div class="picks looks">
+            <button type="button" class="ghost pick pickLook" data-click="pickLook" data-look="modern"><svg class="peek peekModern" viewBox="0 0 116 76" aria-hidden="true"><rect class="pBg" width="116" height="76"/><rect class="pAcc" x="7" y="5" width="8" height="8" rx="2.5"/><rect class="pCard" x="32" y="5" width="50" height="8" rx="4"/><circle class="pInk" cx="105" cy="9" r="4"/><rect class="pStage" x="7" y="18" width="72" height="41" rx="4"/><path class="pAcc" d="M39 33.5v10l9-5z"/><path class="pLine" d="M8 64h70"/><path class="pAcc" d="M7 63h30v2H7z"/><rect class="pInk" x="7" y="69" width="36" height="3" rx="1.5"/><rect class="pCard" x="84" y="18" width="25" height="54" rx="4"/><path class="pLine" d="M89 26h10M89 34h15M89 42h12M89 50h14"/></svg><span>Modern</span></button>
+            <button type="button" class="ghost pick pickLook" data-click="pickLook" data-look="cinema"><svg class="peek peekCinema" viewBox="0 0 116 76" aria-hidden="true"><rect class="pBg" width="116" height="76"/><path class="pFold" d="M4 0v76M20 0v76M36 0v76M52 0v76M68 0v76M84 0v76M100 0v76M116 0v76"/><circle class="pAcc" cx="12" cy="10" r="4.5"/><rect class="pInk" x="19" y="8.5" width="26" height="3.5" rx="1"/><rect class="pRoom" x="8" y="18" width="70" height="37" rx="3"/><rect class="pBulbs" x="10.5" y="20.5" width="65" height="32"/><rect class="pStage" x="14" y="24" width="58" height="22" rx="1"/><path class="pGold" d="M39 30.500v9l8-4.500z"/><rect class="pGold" x="14" y="48" width="26" height="2" rx="1"/><rect class="pCard" x="81" y="18" width="27" height="37" rx="3"/><path class="pAwning" d="M81 20.500h27"/><path class="pLine" d="M85 30h12M85 37h18M85 44h14"/><path class="pTicket" d="M8 59h100v5a2 2 0 0 0 0 4v5H8v-5a2 2 0 0 0 0-4z"/><path class="pPerf" d="M20 60v12"/><path class="pLine" d="M26 66h40"/></svg><span>Cinema</span></button>
+            <button type="button" class="ghost pick pickLook" data-click="pickLook" data-look="legacy"><svg class="peek peekLegacy" viewBox="0 0 116 76" aria-hidden="true"><rect class="pBg" width="116" height="76"/><rect class="pAcc" x="8" y="6" width="8" height="8" rx="2.5"/><rect class="pInk" x="19" y="8.5" width="22" height="3" rx="1.5"/><rect class="pCard" x="8" y="18" width="70" height="37" rx="3"/><rect class="pStage" x="11" y="21" width="64" height="25" rx="1.5"/><path class="pAcc" d="M40 29v9l8-4.500z"/><circle class="pAcc" cx="14" cy="50.5" r="2.5"/><rect class="pAcc" x="19" y="49.5" width="24" height="2" rx="1"/><rect class="pCard" x="81" y="18" width="27" height="37" rx="3"/><path class="pLine" d="M85 25h12M85 32h18M85 39h14M85 46h17"/><rect class="pCard" x="8" y="58" width="100" height="24" rx="3"/><path class="pLine" d="M13 64h34M13 71h46"/></svg><span>Legacy</span></button>
+          </div>
+        </div>
+      </div>
     </div>
   </header>
 
@@ -258,7 +276,6 @@
   <!-- ---------- Footer ---------- -->
   <footer id="footer">
     <p>Couchwave is free and open source: host your own instance, <a href="https://github.com/Hoyle95/couchwave" target="_blank" rel="noopener">get it on GitHub</a>.</p>
-    <p>Designed by <a href="https://matthoyle.me/" target="_blank" rel="noopener">Matt Hoyle</a></p>
     <p id="version"></p>
   </footer>
 </div>

@@ -100,6 +100,25 @@ header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify
 .headEnd { display: flex; align-items: center; gap: 10px; margin-left: auto; }
 #theme { width: 52px; height: 52px; padding: 0; border-radius: 16px; background: var(--surface); }
 #theme svg { width: 20px; height: 20px; }
+.themeWrap { position: relative; display: flex; }
+#themePop { left: auto; right: 0; width: 340px; max-width: calc(100vw - 32px); }
+.picks { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.looks { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.pick { padding: 10px; }
+.pick[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.pickLook { flex-direction: column; gap: 0; padding: 0; overflow: hidden; }
+.pickLook span { padding: 8px; }
+.peek { display: block; width: 100%; height: auto; }
+.peekLegacy { --pBg: var(--L, #e9e9f0) var(--D, #0c0c11); --pCard: var(--L, #ffffff) var(--D, #20202b); --pInk: var(--L, #16161c) var(--D, #f2f2f6); --pLine: var(--L, #c9c9d4) var(--D, #4a4a5a); --pAcc: #ff5a4b; --pStage: #000; }
+.peekCinema { --pBg: var(--L, #f6b3bf) var(--D, #10424b); --pFold: var(--L, #d97f92) var(--D, #051c21); --pCard: var(--L, #fff8e8) var(--D, #0a171c); --pInk: var(--L, #33101c) var(--D, #fff3d9); --pLine: var(--L, #b08a6a) var(--D, #7d9698);
+  --pAcc: var(--L, #b0184a) var(--D, #ffcf5e); --pRoom: var(--L, #0f625e) var(--D, #74163f); --pTicket: var(--L, #ffd97a) var(--D, #4a1230); --pStage: #1c0710; }
+.peekModern { --pBg: var(--L, #ffffff) var(--D, #0d0d0f); --pCard: var(--L, #ececef) var(--D, #26262b); --pInk: var(--L, #111113) var(--D, #f5f5f6); --pLine: var(--L, #c4c4cb) var(--D, #55555e); --pStage: var(--L, #111113) var(--D, #3a3a42); --pAcc: var(--L, #4fbf4a) var(--D, #c9f04f); }
+.pBg { fill: var(--pBg); } .pCard { fill: var(--pCard); } .pInk { fill: var(--pInk); } .pAcc { fill: var(--pAcc); } .pStage { fill: var(--pStage); } .pRoom { fill: var(--pRoom); } .pTicket { fill: var(--pTicket); } .pGold { fill: #ffcf5e; }
+.pLine { fill: none; stroke: var(--pLine); stroke-width: 2; stroke-linecap: round; }
+.pFold { stroke: var(--pFold); stroke-width: 6; opacity: .6; }
+.pBulbs { fill: none; stroke: #ffcf5e; stroke-width: 1.8; stroke-linecap: round; stroke-dasharray: 0 4.042; }
+.pAwning { stroke: #d2436d; stroke-width: 5; stroke-dasharray: 3; }
+.pPerf { stroke: var(--pLine); stroke-dasharray: 1.5; }
 #logoutBtn { width: 34px; height: 34px; padding: 0; border-radius: 10px; }
 #logoutBtn svg { width: 17px; height: 17px; margin-left: 2px; }
 

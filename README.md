@@ -12,7 +12,7 @@ Set it up once and leave it: it keeps yt-dlp up to date, retries stuck downloads
 tells you when there's a new version. Everyone has their own nickname and password. All it needs is Node.js,
 yt-dlp and ffmpeg: no database, no npm packages.
 
-![Couchwave in a browser: the search bar, a video playing with emoji reactions floating over it and a skip vote in progress, four friends online and the chat with GIFs on the right (with Activity a tab away), and below them the history of songs played and the queue, each with its picture, length and channel](docs/screenshot.png)
+![Couchwave in a browser: the search bar, a video playing with emoji reactions floating over it and a skip vote in progress, four friends online and the chat with GIFs on the right (with Activity a tab away), and below the video the queue, each song with its picture, length and channel](docs/screenshot.png)
 
 <p align="center">
   <b><a href="docs/INSTALL.md">Getting started and setup guide</a></b>
@@ -56,7 +56,9 @@ Ideas or bugs: [open an issue](https://github.com/Hoyle95/couchwave/issues), or 
 - The screenshots show [Big Buck Bunny](https://peach.blender.org/) and other
   [Blender open movies](https://studio.blender.org/films/), © Blender Foundation, under the
   Creative Commons Attribution licence (CC BY).
-- The font is [Inter](https://rsms.me/inter/) (SIL Open Font License, see `public/fonts/OFL.txt`), included so the
+- The font is [Inter](https://rsms.me/inter/) (SIL Open Font License, see `public/fonts/OFL.txt`), with
+  [Limelight](https://fonts.google.com/specimen/Limelight) for the Cinema theme's headings (the same licence, see
+  `public/fonts/OFL-Limelight.txt`). Both are included so the
   site never loads anything from Google.
 
 ## Licence
