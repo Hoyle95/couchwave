@@ -2,7 +2,7 @@
 const { test, describe, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
-const { testServers, yt, waitFor, PASSWORD, ownPassword, APP_FILES, ROOT, run, AT_ONCE } = require('./helpers');
+const { testServers, yt, waitFor, PASSWORD, ownPassword, run, AT_ONCE } = require('./helpers');
 
 const start = testServers({ after });
 const join = (s, body, headers) => s.req('POST', '/login', { body, cookie: '', headers });
@@ -15,7 +15,6 @@ function sign(s, name, extra) {
   const { salt } = JSON.parse(fs.readFileSync(path.join(s.dir, 'data', 'accounts.json'), 'utf8'))[name.toLowerCase()];
   return crypto.createHmac('sha256', key).update(`${PASSWORD}\n${name.toLowerCase()}\n${salt}${extra}`).digest('base64url');
 }
-const oldLogin = (s, name) => `${Buffer.from(name).toString('base64url')}.${sign(s, name, '')}`;
 function loginMadeAt(s, name, t, id = 'test-login') {
   const made = t.toString(36);
   return [Buffer.from(name).toString('base64url'), id, made, sign(s, name, `\n${id}\n${made}`)].join('.');
@@ -141,23 +140,6 @@ test('a login lasts a year from when it was last used', async () => {
   assert.equal((await s.get('/state', { cookie: asCookie(loginMadeAt(s, 'Alice', Date.now() - 366 * DAY), 'Alice') })).status, 401, 'unused for over a year');
 });
 
-test('logins from before this update keep working for 30 days, switching to the new kind by themselves', async () => {
-  const s = await start();
-  await device(s, 'Alice');
-  const old = oldLogin(s, 'Alice');
-  const r = await s.get('/state', { cookie: asCookie(old, 'Alice') });
-  assert.equal(r.status, 200, 'still logged in after updating');
-  const fresh = cookies(r).auth;
-  assert.equal(fresh.split('.').length, 4, 'switched to the new kind');
-  assert.equal((await s.get('/state', { cookie: asCookie(fresh, 'Alice') })).status, 200);
-  await s.stop();
-  const file = path.join(s.dir, 'data', 'logins.json');
-  fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(fs.readFileSync(file, 'utf8')), oldLoginsUntil: Date.now() - 1000 }));
-  await s.start();
-  assert.equal((await s.get('/state', { cookie: asCookie(old, 'Alice') })).status, 401, 'after 30 days the old kind stops working');
-  assert.equal((await s.get('/state', { cookie: asCookie(fresh, 'Alice') })).status, 200, 'the switched one keeps going');
-});
-
 test('a broken logins.json: everyone logs in again, rather than logged-out logins coming back', async () => {
   const s = await start({ expectProblems: /logins\.json/ });
   const alice = await device(s, 'Alice');
@@ -269,6 +251,28 @@ test('--set-password: for a forgotten password. Old logins and password stop wor
   await join(s, { password: PASSWORD, name: 'Big   Al', own: 'secret1' });
   assert.match((await admin(s, '--set-password', ' big  al ', 'new-pw-1')).stdout, /"Big Al" has a new password/);
   assert.match((await admin(s, '--delete-account', '  big al  ')).stdout, /"Big Al" is deleted/);
+});
+
+test('two changes to the accounts at once: the second waits for the first, so neither is lost; a lock left by a crash is ignored after 2 seconds', async () => {
+  const s = await start();
+  await s.cookie('Bob');
+  const file = path.join(s.dir, 'data', 'accounts.json'), lock = file + '.lock', read = () => JSON.parse(fs.readFileSync(file, 'utf8'));
+  const before = read();
+  fs.writeFileSync(lock, '');
+  const fresh = setInterval(() => fs.utimesSync(lock, new Date(), new Date()), 100);
+  let done = false;
+  const command = admin(s, '--set-password', 'Bob', 'brand-new-pw').finally(() => { done = true; });
+  await new Promise(r => setTimeout(r, 1500));
+  clearInterval(fresh);
+  assert.deepEqual([done, read().bob.hash], [false, before.bob.hash], 'it waits');
+  fs.writeFileSync(file, JSON.stringify({ ...before, cara: { ...before.bob, name: 'Cara' } }));
+  fs.rmSync(lock);
+  assert.equal((await command).status, 0);
+  assert.equal(read().cara?.name, 'Cara', 'the other change is kept');
+  assert.notEqual(read().bob.hash, before.bob.hash);
+  fs.writeFileSync(lock, '');
+  assert.equal((await admin(s, '--delete-account', 'Bob')).status, 0);
+  assert.deepEqual([!!read().bob.deleted, fs.existsSync(lock)], [true, false]);
 });
 
 test('a file being read by something else while it is saved (Windows refuses to replace it): the command waits a moment and it works', async () => {

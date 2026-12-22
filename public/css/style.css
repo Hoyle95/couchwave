@@ -218,7 +218,6 @@ video { width: 100%; height: 100%; display: block; background: #000; }
 .copy.done, .requeue.done { color: var(--ok); border-color: var(--ok); }
 #queue .copy { width: 28px; height: 28px; }
 #queue .copy svg { width: 14px; height: 14px; }
-#queue .copygap { width: 28px; flex: none; }
 .retry { width: 28px; height: 28px; padding: 0; border-radius: 50%; flex: none; color: var(--accent); }
 .retry svg { width: 15px; height: 15px; }
 .retry:hover { border-color: var(--accent); }
@@ -283,7 +282,6 @@ input[type=range]:hover::-webkit-slider-thumb { transform: scale(1.2); }
 .badge.ready { color: var(--ok); background: color-mix(in srgb, var(--ok) 14%, transparent); }
 .badge.downloading { color: var(--warn); background: color-mix(in srgb, var(--warn) 14%, transparent); animation: pulse 1.4s ease-in-out infinite; }
 .badge.waiting { color: var(--muted); background: var(--surface); border: 1px solid var(--border); }
-.badge.searching { color: var(--soft); background: var(--surface); border: 1px solid var(--border); animation: pulse 1.4s ease-in-out infinite; }
 .badge.failed { color: var(--err); background: color-mix(in srgb, var(--err) 14%, transparent); }
 @keyframes pulse { 50% { opacity: .45; } }
 .empty { color: var(--muted); padding: 10px; text-align: center; }

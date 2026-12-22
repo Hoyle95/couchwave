@@ -62,7 +62,7 @@ if (-not $admin) {
   Write-Host 'Couchwave needs administrator rights once, to start with the PC and let friends on your network in.'
   Write-Host 'Windows will ask; the install carries on in a new window.'
   $quoted = { param($s) "'" + ("$s" -replace "'", "''") + "'" }
-  $again = "`$env:COUCHWAVE_DIR=$(& $quoted $Dir); `$env:COUCHWAVE_FOR=$(& $quoted $User); `$env:COUCHWAVE_PORT=$(& $quoted $env:COUCHWAVE_PORT); irm $(& $quoted $Url) | iex"
+  $again = "`$env:COUCHWAVE_DIR=$(& $quoted $Dir); `$env:COUCHWAVE_FOR=$(& $quoted $User); `$env:COUCHWAVE_PORT=$(& $quoted $env:COUCHWAVE_PORT); `$env:COUCHWAVE_TASK=$(& $quoted $Task); `$env:COUCHWAVE_NO_BROWSER=$(& $quoted $env:COUCHWAVE_NO_BROWSER); irm $(& $quoted $Url) | iex"
   Start-Process powershell -Verb RunAs -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-NoExit', '-Command', $again
   return
 }

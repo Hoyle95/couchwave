@@ -1,12 +1,13 @@
 // ---------- Stand-in for yt-dlp ----------
 const fs = require('fs');
 const args = process.argv.slice(2);
+if (!args.includes('--ignore-config')) fs.appendFileSync('yt-dlp-own-settings.log', args.join(' ') + '\n');
 const target = args[args.length - 1];
 const idOf = url => (/[?&]v=([\w-]{11})/.exec(url) || /youtu\.be\/([\w-]{11})/.exec(url) || [])[1] || 'unknownid00';
 const utf8 = args[args.indexOf('--encoding') + 1] === 'utf-8' && args.includes('--encoding');
 const text = t => (utf8 ? t : t.replace(/[^\x00-\x7e]/gu, '�'));
 
-if (args[0] === '--version') { console.log('2026.10.26'); process.exit(0); }
+if (args.includes('--version')) { console.log('2026.10.26'); process.exit(0); }
 const cookies = args.findIndex(a => a === '--cookies' || a === '--cookies-from-browser');
 if (cookies >= 0) fs.appendFileSync('cookies-used.log', `${args.includes('--flat-playlist') ? 'list' : 'download'} ${args[cookies]} ${args[cookies + 1]}\n`);
 

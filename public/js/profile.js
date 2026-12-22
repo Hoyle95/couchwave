@@ -23,10 +23,12 @@ function togglePw(b) {
   b.querySelector('use').setAttribute('href', show ? '#i-eye-off' : '#i-eye');
 }
 
+let joining = false;
 async function join(e) {
   e.preventDefault();
-  if (!$('joinForm').reportValidity() || !$('pw').reportValidity()) return;
-  const r = await fetch('/login', { method: 'POST', body: JSON.stringify({ password: $('pw').value, name: $('name').value.trim(), own: $('ownPw').value }) }).catch(() => null);
+  if (joining || !$('joinForm').reportValidity() || !$('pw').reportValidity()) return;
+  joining = true;
+  const r = await fetch('/login', { method: 'POST', body: JSON.stringify({ password: $('pw').value, name: $('name').value.trim(), own: $('ownPw').value }) }).catch(() => null).finally(() => { joining = false; });
   if (!r || !r.ok) {
     $('err').textContent = !r ? "Can't reach the server"
       : (await r.text().catch(() => '')) || (r.status === 429 ? 'Too many wrong tries, wait a few minutes' : 'Wrong password');
@@ -42,7 +44,7 @@ async function join(e) {
 
 function enter() {
   joined = true;
-  listen();
+  newestTab();
   myName = getCookie('name') || 'someone';
   $('me').textContent = myName;
   $('me').after($('colorPop'));

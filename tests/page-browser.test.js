@@ -43,13 +43,16 @@ describe('the page in a browser', { skip: missing || false, concurrency: AT_ONCE
     await page.submit('#joinForm');
     await page.waitFor(`document.getElementById('err').textContent === 'Wrong room password'`, 5000, 'the error');
     await page.type('#pw', PASSWORD);
-    await page.submit('#joinForm');
+    let logins = 0;
+    await page.answer('*/login', () => (logins++, 0));
+    await page.eval(`for (const form of ['joinForm', 'roomForm']) document.getElementById(form).requestSubmit()`);
     await page.waitFor(`document.getElementById('join').hidden && document.getElementById('me').textContent === 'Alice'`, 5000, 'to be in');
     await page.waitFor(`/^v\\d+\\.\\d+\\.\\d+/.test(document.getElementById('version').textContent)`, 5000, 'the version');
     await page.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 600, deviceScaleFactor: 1, mobile: false });
     assert.equal(await scrolls(), true, 'once in, the room page scrolls as usual');
     await page.send('Emulation.clearDeviceMetricsOverride');
     assert.ok(await page.eval(`document.getElementById('meAvatar').textContent.length > 0`), 'a profile picture');
+    assert.equal(logins, 1, 'pressing Join twice asks once');
     assert.equal(await page.visible('#gifBtn'), false);
     assert.deepEqual((await s.state('Bob')).users.sort(), ['Alice', 'Bob'], 'online for everyone');
     await s.state('toString');
@@ -531,6 +534,25 @@ describe('the page in a browser', { skip: missing || false, concurrency: AT_ONCE
     await page.eval('Promise.all(Array.from({ length: 10 }, () => poll()))');
     assert.ok(asked <= 2, `10 updates at once ask the server ${asked} times (one, then one more for anything since)`);
     noErrors(page);
+  });
+
+  test('lots of tabs: only the two newest keep a connection open for live updates (a browser allows six in all, so more would hang), and when one goes another takes its place', async () => {
+    const s = await start({ initial: { current: song(1, 'Playing', 'Zed', { duration: 100000 }) } });
+    const tabs = [await open(s, 'Alice')];
+    for (let i = 0; i < 3; i++) {
+      const page = await browser.newPage(tabs[0]);
+      pages.push(page); tabs.push(page);
+      await page.goto(`http://127.0.0.1:${s.port}/`);
+      await page.waitFor(`joined && document.getElementById('nowTitle').textContent === 'Playing'`, 8000, `tab ${i + 2} to load`);
+    }
+    const live = async list => (await Promise.all(list.map(p => p.eval('!!live()')))).map((on, i) => on && i).filter(i => i !== false);
+    await waitFor(async () => (await live(tabs)).join() === '2,3', 5000, 'the two newest to be the live ones');
+    await s.post('/chat', { text: 'to every tab' }, { as: 'Bob' });
+    await tabs[0].waitFor(`document.getElementById('chat').textContent.includes('to every tab')`, 8000, 'the oldest tab to hear of it too');
+    const last = tabs.pop();
+    await last.goto('about:blank');
+    await waitFor(async () => (await live(tabs)).length === 2, 5000, 'another to take its place');
+    noErrors(...tabs);
   });
 
   test('the player: a song this browser can\'t load is tried again 3 times, not on every update; out of full screen, nothing checks whether to hide the controls', async () => {

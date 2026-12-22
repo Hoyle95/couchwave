@@ -313,7 +313,7 @@ function showUi() {
 for (const ev of ['pointermove', 'pointerdown', 'keydown']) document.addEventListener(ev, () => { if (isFs()) showUi(); }, { passive: true });
 
 // ---------- Lock screen / notification controls (Media Session) ----------
-function ytThumb(url) { const m = /(?:v=|youtu\.be\/|shorts\/|embed\/)([\w-]{11})/.exec(url || ''); return m ? `https://i.ytimg.com/vi/${m[1]}/hqdefault.jpg` : ''; }
+function ytThumb(url) { const m = /(?:v=|youtu\.be\/|shorts\/|live\/|embed\/)([\w-]{11})/.exec(url || ''); return m ? `https://i.ytimg.com/vi/${m[1]}/hqdefault.jpg` : ''; }
 function setMediaSession(cur) {
   if (!('mediaSession' in navigator)) return;
   const art = ytThumb(cur.url);

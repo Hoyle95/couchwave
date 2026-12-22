@@ -24,13 +24,15 @@ async function pollOnce() {
   const seq = ++pollSeq, asked = Date.now();
   let s;
   try {
-    const r = await fetch(`/state?log=${logRev}&chat=${chatRev}&history=${historyRev}`, { signal: AbortSignal.timeout(15000) });
+    const r = await fetch(`/state?log=${logRev}&chat=${chatRev}&history=${historyRev}&queue=${queueRev}&looks=${looksRev}`, { signal: AbortSignal.timeout(15000) });
     if (r.status === 401) return location.reload();
     if (!r.ok) return;
     s = await r.json();
   } catch { return; }
   if (seq < appliedSeq || asked < actionAt) return;
   appliedSeq = seq;
+  if (s.queue) { queueList = s.queue; queueRev = s.queueRev; } else s.queue = queueList;
+  if (s.colors) { looks = { colors: s.colors, faces: s.faces }; looksRev = s.looksRev; }
 
   updatePage(s);
 
@@ -38,15 +40,15 @@ async function pollOnce() {
     myName = s.me;
     $('me').textContent = myName;
     paintMe();
-    lastQueue = '';
+    drawnLists.delete($('queue'));
     if (logList.length) drawLog();
   }
 
   showReactions(s.reactions);
 
   const mine = own(colors, myName), myFace = own(faces, myName);
-  colors = s.colors || {};
-  faces = s.faces || {};
+  colors = { ...looks.colors };
+  faces = { ...looks.faces };
   if (!$('colorPop').hidden) { if (mine != null) colors[myName] = mine; if (myFace) faces[myName] = myFace; }
   paintMe();
   document.querySelector('.me').classList.remove('loading');
@@ -72,8 +74,7 @@ async function pollOnce() {
   const queueRows = s.queue.map((q, i) => `
     <li data-id="${q.id}">
       <span class="num">${i + 1}</span>
-      ${q.url ? `<button class="ghost copy" data-url="${esc(q.url)}" title="Copy the YouTube link" aria-label="Copy the YouTube link">${icon('copy')}</button>`
-        : '<span class="copygap" aria-hidden="true"></span>'}
+      <button class="ghost copy" data-url="${esc(q.url)}" title="Copy the YouTube link" aria-label="Copy the YouTube link">${icon('copy')}</button>
       <span class="qsong">
         <span class="qthumb">${icon('music')}${ytThumb(q.url) ? `<img class="thumb" src="${esc(ytThumbSmall(q.url))}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}${q.duration > 0 ? `<span class="qlen" title="How long it is">${fmt(q.duration)}</span>` : ''}</span>
         <span class="qtitle">${esc(q.title)}${byChannel(q)}${q.status === 'failed' && q.error ? `<small class="qerr">${esc(q.error)}</small>`
@@ -87,9 +88,7 @@ async function pollOnce() {
       ${q.status === 'failed' && !q.retrying ? `<button class="ghost retry" title="Try downloading again" aria-label="Try downloading again">${icon('retry')}</button>` : ''}
       ${delButton(q, s)}
     </li>`);
-  if (lastQueue === '') drawnLists.delete($('queue'));
   drawList($('queue'), queueRows.length ? queueRows : ['<li class="empty">Queue is empty — add something!</li>']);
-  lastQueue = 'drawn';
 
   if (s.log) {
     const key = l => `${l.t}|${l.by}|${l.text}`, fresh = logKeys ? s.log.filter(l => !logKeys.has(key(l)) && l.by !== myName) : [];
@@ -176,13 +175,32 @@ async function pollOnce() {
   if (a.paused && !a.ended && $('unmute').hidden) tryPlay();
   else if (!audioOnly && v.paused && !v.ended) playVideo();
 }
+
+// ---------- Live updates: only the two newest tabs keep a connection open, as a browser allows six to one address ----------
+const TABS_LIVE = 2, tab = { id: `${Date.now()}-${Math.random()}`, t: 0 }, otherTabs = new Map();
+const tabs = 'BroadcastChannel' in window ? new BroadcastChannel('couchwave-tabs') : null;
+const mayListen = () => [...otherTabs.values()].filter(t => t > tab.t).length < TABS_LIVE;
+function newestTab() {
+  tab.t = Date.now();
+  tabs?.postMessage({ ...tab, hello: true });
+  listen();
+}
+if (tabs) tabs.onmessage = ({ data }) => {
+  if (data.bye) otherTabs.delete(data.id); else otherTabs.set(data.id, data.t);
+  if (!joined) return;
+  if (data.hello) tabs.postMessage(tab);
+  if (mayListen()) listen();
+  else if (events) { events.close(); events = null; }
+};
+document.addEventListener('visibilitychange', () => { if (joined && !document.hidden) newestTab(); });
+addEventListener('pagehide', () => tabs?.postMessage({ id: tab.id, bye: true }));
 let events = null;
 function listen() {
-  if (events || !('EventSource' in window)) return;
+  if (events || !mayListen() || !('EventSource' in window)) return;
   events = new EventSource('/events');
   events.onmessage = () => poll();
   events.addEventListener('react', e => { try { showReactions([JSON.parse(e.data)]); } catch {} });
-  events.onerror = () => { if (events.readyState !== EventSource.CLOSED) return; events = null; setTimeout(() => { if (joined) listen(); }, 5000); };
+  events.onerror = () => { if (events?.readyState !== EventSource.CLOSED) return; events = null; setTimeout(() => { if (joined) listen(); }, 5000); };
 }
 const live = () => events && events.readyState === EventSource.OPEN;
 function pollIfDue() {
@@ -218,9 +236,9 @@ $('url').addEventListener('animationend', e => e.target.classList.remove('hello'
 
 // ---------- Starting: logged in already, or the join screen ----------
 (async () => {
-  pageNow = (await fetch('/page').then(r => r.json()).catch(() => ({}))).page || null;
-  if ((await fetch('/state').catch(() => null))?.ok) return enter();
   const room = await fetch('/room').then(r => r.json()).catch(() => ({}));
+  pageNow = room.page || null;
+  if (room.joined) return enter();
   if (room.public) { $('roomGroup').style.display = 'none'; $('pw').required = false; }
   showHostTip(room.home);
   $('name').value = getCookie('name');
