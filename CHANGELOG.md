@@ -4,7 +4,26 @@ Changes to Couchwave, newest first. "Unreleased" is what's been added since the 
 
 ## Unreleased
 
-Nothing yet.
+### Added
+
+- **Two new themes, each in light and dark.** The button at the top right, which used to switch light and dark, now
+  opens a small menu to pick light or dark and the theme. Each browser remembers its own. **Couchwave looks different
+  after this update**: everyone gets Modern until they pick another.
+  - **Modern**, the new default: plain and clean with lime highlights, and its own layout. The search is in the top bar, the
+    video is as big as fits, and the chat runs down the side. On a phone held upright the video stays in sight while
+    you scroll, and on a very wide screen the queue gets its own column.
+  - **Cinema**: velvet curtains, a lit-up marquee around the video, the history as a strip of film and the queue as
+    tickets, laid out as before.
+  - **Legacy**: the look so far.
+
+### Changed
+
+- **After an update, tabs that are already open load the new page by themselves**: when the song changes, or straight
+  away if nothing is playing. Never while someone is typing or in full screen, unless half an hour has gone by. (Tabs
+  open from before this version still need refreshing once.)
+- The app icon and the browser tab icon are lime green, to match Modern. If you installed Couchwave as an app, your
+  device may keep the old icon until you install it again.
+- The "Designed by" line at the bottom of the page is gone.
 
 ## v0.6.0 beta (2026-12-15)
 

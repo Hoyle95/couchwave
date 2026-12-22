@@ -61,18 +61,31 @@ async function logout() { await fetch('/logout', { method: 'POST' }).catch(() =>
 
 // ---------- Theme ----------
 const isDark = () => (document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark')) === 'dark';
-function showThemeIcon() {
-  $('theme').innerHTML = icon(isDark() ? 'sun' : 'moon');
-  $('themeColor').content = isDark() ? '#0c0c11' : '#f3f3f7';
+function showTheme() {
+  const { look } = document.documentElement.dataset, mode = isDark() ? 'dark' : 'light';
+  for (const b of document.querySelectorAll('.pick')) b.setAttribute('aria-pressed', (b.dataset.look || b.dataset.mode) === (b.dataset.look ? look : mode));
+  $('themeColor').content = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
 }
-function toggleTheme() {
-  const t = isDark() ? 'light' : 'dark';
-  document.documentElement.dataset.theme = t;
-  try { localStorage.setItem('theme', t); } catch {}
-  showThemeIcon();
+function pickLook(e, el) {
+  setLook(el.dataset.look);
+  try { localStorage.setItem('look', el.dataset.look); } catch {}
+  showTheme();
 }
-matchMedia('(prefers-color-scheme: light)').addEventListener('change', showThemeIcon);
-showThemeIcon();
+function pickMode(e, el) {
+  document.documentElement.dataset.theme = el.dataset.mode;
+  try { localStorage.setItem('theme', el.dataset.mode); } catch {}
+  showTheme();
+}
+function showThemePop(open) {
+  $('themePop').hidden = !open;
+  $('theme').setAttribute('aria-expanded', open);
+}
+const toggleThemePop = () => showThemePop($('themePop').hidden);
+document.addEventListener('click', e => { if (!e.target.closest('.themeWrap')) showThemePop(false); }, true);
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('themePop').hidden) { showThemePop(false); $('theme').focus(); } });
+for (const s of SHEETS) s.addEventListener('load', showTheme);
+matchMedia('(prefers-color-scheme: light)').addEventListener('change', showTheme);
+showTheme();
 
 // ---------- Colour picker ----------
 const SWATCHES = ['#ef4444', '#f97316', '#f59e0b', '#eab308', '#84cc16', '#22c55e',

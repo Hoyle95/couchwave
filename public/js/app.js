@@ -1,3 +1,17 @@
+// ---------- Couchwave was updated: open tabs load the new page when it won't get in the way ----------
+let pageNow = null, updatedAt = 0, songThen = null;
+const LATEST = 30 * 60000;
+function updatePage(s) {
+  if (!s.page) return;
+  pageNow ||= s.page;
+  if (s.page === pageNow) { updatedAt = 0; return; }
+  const song = s.current && !s.paused ? s.current.id : null;
+  if (!updatedAt) { updatedAt = Date.now(); songThen = song; }
+  const busy = $('chatText').value || $('url').value || document.body.classList.contains('fs')
+    || document.querySelector('.pop:not([hidden]), .modal:not([hidden])') || (song !== null && song === songThen);
+  if (!busy || Date.now() - updatedAt > LATEST) location.reload();
+}
+
 // ---------- Updates from the server ----------
 let pollSeq = 0, appliedSeq = 0, lastPoll = 0, polling = null, pollNext = null;
 function poll() {
@@ -17,6 +31,8 @@ async function pollOnce() {
   } catch { return; }
   if (seq < appliedSeq || asked < actionAt) return;
   appliedSeq = seq;
+
+  updatePage(s);
 
   if (s.me && s.me !== myName) {
     myName = s.me;
@@ -178,7 +194,7 @@ setInterval(() => { if (!live() || Date.now() - lastPoll > 10000) poll(); }, 200
 // ---------- Buttons and forms ----------
 const ACTIONS = {
   add, join, logout, sendChat, skip, toggleAudioOnly, toggleChat, toggleChatMute, toggleColorPop, toggleEmoji, toggleGifs,
-  toggleFs, toggleMute, togglePause, toggleReactPop, toggleTheme, unmute, showChatTab, showLogTab,
+  toggleFs, toggleMute, togglePause, toggleReactPop, toggleThemePop, pickLook, pickMode, unmute, showChatTab, showLogTab,
   togglePw: (e, el) => togglePw(el),
   copyNow: (e, el) => copyLink(nowUrl, el),
 };
@@ -202,6 +218,7 @@ $('url').addEventListener('animationend', e => e.target.classList.remove('hello'
 
 // ---------- Starting: logged in already, or the join screen ----------
 (async () => {
+  pageNow = (await fetch('/page').then(r => r.json()).catch(() => ({}))).page || null;
   if ((await fetch('/state').catch(() => null))?.ok) return enter();
   const room = await fetch('/room').then(r => r.json()).catch(() => ({}));
   if (room.public) { $('roomGroup').style.display = 'none'; $('pw').required = false; }

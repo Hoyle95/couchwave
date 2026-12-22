@@ -1,7 +1,7 @@
 // ---------- The page, in a real (headless) browser ----------
 const { test, describe, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const http = require('http'), fs = require('fs');
+const http = require('http'), fs = require('fs'), path = require('path');
 const { testServers, song, yt, waitFor, PASSWORD, AT_ONCE } = require('./helpers');
 const { Browser, missing } = require('./browser');
 
@@ -493,20 +493,24 @@ describe('the page in a browser', { skip: missing || false, concurrency: AT_ONCE
         r({ video: box('#player').width, chat: box('aside').width, controls: box('.controls').bottom + scrollY, height: innerHeight });
       })))`);
     };
-    let last = null;
-    for (const width of [1280, 1366, 1440, 1460, 1500, 1600, 1920, 2560]) {
-      const now = await at(width, 1440);
-      if (last) {
-        assert.ok(now.video >= last.video - 0.5, `the video doesn't shrink going from ${last.width} to ${width} wide (${last.video} → ${now.video})`);
-        assert.ok(now.chat >= last.chat - 0.5, `the chat doesn't shrink going from ${last.width} to ${width} wide (${last.chat} → ${now.chat})`);
+    for (const look of ['modern', 'legacy']) {
+      await page.eval(`setLook('${look}')`);
+      await page.waitFor(`getComputedStyle(document.querySelector('header')).position === '${look === 'modern' ? 'sticky' : 'static'}'`, 5000, look);
+      let last = null;
+      for (const [width, height] of [...[1280, 1366, 1440, 1460, 1500, 1600, 1920, 2560].map(w => [w, 1440]), ...[1280, 1700, 1899, 1900, 2200].map(w => [w, 800]), ...[1920, 2300, 2540, 3440].map(w => [w, 1080])]) {
+        const now = await at(width, height);
+        if (last && last.height === now.height) {
+          assert.ok(now.video >= last.video - 0.5, `${look}: the video doesn't shrink going from ${last.width} to ${width} wide (${last.video} → ${now.video})`);
+          assert.ok(now.chat >= last.chat - 0.5, `${look}: the chat doesn't shrink going from ${last.width} to ${width} wide (${last.chat} → ${now.chat})`);
+        }
+        last = { ...now, width };
       }
-      last = { ...now, width };
-    }
-    const narrow = await at(1440, 900), wide = await at(1920, 1080);
-    assert.ok(wide.video > narrow.video + 200 && wide.chat > narrow.chat + 50, 'a 1920 wide screen gets a bigger video and chat');
-    for (const [width, height] of [[2560, 900], [1920, 800], [3440, 1100]]) {
-      const short = await at(width, height);
-      assert.ok(short.controls <= short.height, `on a ${width}x${height} window the controls under the video are on screen (${short.controls} of ${short.height})`);
+      const narrow = await at(1440, 900), wide = await at(1920, 1080);
+      assert.ok(wide.video > narrow.video + 200 && wide.chat > narrow.chat + 50, look + ': a 1920 wide screen gets a bigger video and chat');
+      for (const [width, height] of [[2560, 900], [1920, 800], [3440, 1100]]) {
+        const short = await at(width, height);
+        assert.ok(short.controls <= short.height, `${look}: on a ${width}x${height} window the controls under the video are on screen (${short.controls} of ${short.height})`);
+      }
     }
     await page.send('Emulation.clearDeviceMetricsOverride');
     noErrors(page);
@@ -543,25 +547,94 @@ describe('the page in a browser', { skip: missing || false, concurrency: AT_ONCE
     noErrors(page);
   });
 
+  test('after an update, open tabs load the new page by themselves: straight away with nothing playing, otherwise when the song stops, and never while someone is typing', async () => {
+    const s = await start({ initial: { current: { id: 1, url: yt('aaaaaaaaaaa'), title: 'Playing', by: 'Alice', status: 'ready', duration: 600, file: 'a.mp4' } } });
+    const alice = await open(s, 'Alice'), joining = await open(s);
+    const old = p => p.eval('window.oldPage === true');
+    for (const p of [alice, joining]) await p.eval('window.oldPage = true');
+    const before = (await s.state()).page;
+    assert.match(before, /^[0-9a-f]{16}$/);
+    fs.appendFileSync(path.join(s.dir, 'public', 'css', 'style.css'), '\n.updated { color: red; }\n');
+    await waitFor(async () => (await s.state()).page !== before, 15000, 'the server to notice the new page');
+    await alice.eval('poll()');
+    assert.equal(await old(alice), true, 'not in the middle of a song');
+    await alice.eval(`document.getElementById('chatText').value = 'half a mess'`);
+    await s.post('/pause', { paused: true }, { as: 'Alice' });
+    await alice.eval('poll()');
+    assert.equal(await old(alice), true, 'not while typing');
+    await alice.eval(`document.getElementById('chatText').value = ''; poll(); 0`);
+    await alice.waitFor('window.oldPage !== true && joined', 8000, 'the new page');
+    const again = await alice.eval('window.oldPage = true');
+    await alice.eval('poll()');
+    assert.equal(await old(alice), again, 'just once');
+    assert.equal(await old(joining), true, 'still on the join screen it opened with');
+    const [name, value] = (await s.cookie('Bob')).split(/=(.*)/s);
+    await joining.send('Network.setCookie', { name, value: value.split(';')[0], url: `http://127.0.0.1:${s.port}/` });
+    await joining.eval('enter(); 0');
+    await joining.waitFor('window.oldPage !== true && joined', 8000, 'the new page for someone who had the join screen open');
+    noErrors(alice);
+  });
+
+  test('every theme fits every screen, from a small phone to an ultrawide: nothing off the side, and the search box, video, controls and message box all there', async () => {
+    const s = await start();
+    const page = await open(s, 'Alice');
+    for (const look of ['legacy', 'cinema', 'modern']) {
+      await page.eval(`localStorage.setItem('look', '${look}')`);
+      await page.goto(`http://127.0.0.1:${s.port}/`);
+      await page.waitFor(`document.documentElement.dataset.look === '${look}' && !document.querySelector('.me.loading')`, 5000, look);
+      for (const [width, height] of [[320, 568], [390, 844], [844, 390], [768, 1024], [932, 430], [1366, 768], [1920, 1080], [3440, 1440]]) {
+        await page.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+        const wrong = await page.eval(`(() => {
+          const wide = document.documentElement.clientWidth, box = q => document.querySelector(q).getBoundingClientRect(), side = box('aside');
+          return [document.documentElement.scrollWidth > wide && 'scrolls sideways',
+            ...['#url', '#player', '#pp', '#seek', '#skipBtn', '#fsBtn', '#theme', '#logoutBtn', '#chatText', '#sendBtn', '#queue'].filter(q => { const b = box(q); return !b.width || !b.height || b.left < 0 || b.right > wide + 1; }),
+            box('#sendBtn').bottom > side.bottom + 1 && 'the message box sticks out of the chat'].filter(Boolean); })()`);
+        assert.deepEqual(wrong, [], `${look} at ${width} x ${height}`);
+      }
+    }
+    await page.send('Emulation.clearDeviceMetricsOverride');
+    noErrors(page);
+  });
+
   test('the theme button sits on its own, right of your name and Log out; the theme is remembered, and logging out goes back to the join screen', async () => {
     const s = await start();
     const page = await open(s, 'Alice');
     assert.deepEqual(await page.eval(`(() => { const me = document.querySelector('.me').getBoundingClientRect(), t = document.getElementById('theme').getBoundingClientRect();
-      return [!!document.querySelector('.me #theme'), Math.round(t.left - me.right), t.height === me.height && t.top === me.top]; })()`), [false, 10, true], 'outside the pill, just right of it, the same height');
+      return [!!document.querySelector('.me #theme'), Math.round(t.left - me.right), t.height === me.height && t.top === me.top]; })()`), [false, 6, true], 'outside the pill, just right of it, the same height');
     const was = await page.eval(`document.documentElement.dataset.theme || ''`);
+    const picks = () => page.eval(`[...document.querySelectorAll('.pick[aria-pressed="true"]')].map(b => b.textContent.trim())`);
     await page.click('#theme');
+    assert.deepEqual([await page.eval(`document.getElementById('themePop').hidden`), (await picks())[1]], [false, 'Modern'], 'the theme menu, with Modern to start with');
+    await page.click(`[data-mode="${await page.eval('isDark()') ? 'light' : 'dark'}"]`);
     const now = await page.eval(`document.documentElement.dataset.theme`);
     assert.notEqual(now, was);
     await page.goto(`http://127.0.0.1:${s.port}/`);
     assert.equal(await page.eval(`document.documentElement.dataset.theme`), now, 'still the same after reloading');
-    const LIGHT = 'rgb(243, 243, 247)', DARK = 'rgb(12, 12, 17)';
+    const LIGHT = 'rgb(255, 255, 255)', DARK = 'rgb(13, 13, 15)';
     const shows = async (system, chosen) => {
       await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: system }] });
       return page.eval(`(() => { const r = document.documentElement; ${chosen ? `r.dataset.theme = '${chosen}'` : 'delete r.dataset.theme'};
         const d = document.body.appendChild(document.createElement('div')); d.style.background = 'var(--bg)'; const c = getComputedStyle(d).backgroundColor; d.remove(); return c; })()`);
     };
     assert.deepEqual([await shows('light', ''), await shows('dark', ''), await shows('light', 'dark'), await shows('dark', 'light')], [LIGHT, DARK, DARK, LIGHT],
-      'the system\'s light or dark, unless the theme button picked one');
+      'the system\'s light or dark, unless the theme menu picked one');
+    const cinema = async when => assert.deepEqual([await shows('light', 'light'), await shows('dark', 'dark')], ['rgb(242, 167, 181)', 'rgb(11, 48, 54)'], when);
+    await page.click('#theme');
+    await page.click('[data-look="cinema"]');
+    await page.waitFor(`getComputedStyle(document.querySelector('.brand h1')).fontFamily.includes('Limelight')`, 5000, 'the Cinema theme');
+    await cinema('Cinema, light and dark');
+    assert.equal((await picks())[1], 'Cinema');
+    await page.eval(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))`);
+    assert.equal(await page.eval(`document.getElementById('themePop').hidden`), true, 'Escape closes the menu');
+    await page.goto(`http://127.0.0.1:${s.port}/`);
+    await cinema('remembered after reloading');
+    await page.click('#theme');
+    await page.click('[data-look="legacy"]');
+    assert.deepEqual([await shows('light', 'light'), await shows('dark', 'dark')], ['rgb(243, 243, 247)', 'rgb(12, 12, 17)'], 'Legacy, light and dark');
+    await page.click('[data-look="modern"]');
+    await page.waitFor(`getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() === '#0d0d0f'`, 5000, 'back to Modern');
+    await page.click('.brand');
+    assert.equal(await page.eval(`document.getElementById('themePop').hidden`), true, 'so does clicking elsewhere');
     await page.send('Emulation.setEmulatedMedia', { features: [] });
     await page.eval(`document.documentElement.dataset.theme = ${JSON.stringify(now)}`);
     const url = `http://127.0.0.1:${s.port}/`, auth = (await page.send('Network.getCookies', { urls: [url] })).cookies.find(c => c.name === 'auth').value;

@@ -38,6 +38,7 @@ test('the page has no scripts of its own (so the security policy can block every
   assert.doesNotMatch(html, /<script>/, 'no inline <script>');
   assert.deepEqual(html.match(/ on[a-z]+=/g), null, 'no onclick="…" and the like');
   assert.match(html, /<link rel="stylesheet" href="\/css\/style\.css">/, 'loads css/style.css');
+  assert.ok(html.indexOf('/css/style.css') < html.indexOf('/css/cinema.css') && html.indexOf('/css/cinema.css') < html.indexOf('/css/modern.css') && html.indexOf('/css/modern.css') < html.indexOf('/js/theme.js'), 'then the other themes on top of it, before the script that turns off all but the one picked');
   assert.deepEqual([...SCRIPTS].sort(), fs.readdirSync(path.join(ROOT, 'public', 'js')).sort(), 'every file in public/js, and nothing else');
   assert.deepEqual([SCRIPTS[0], SCRIPTS.at(-1)], ['theme.js', 'app.js'], 'the theme first (before the page draws), app.js (which starts everything) last');
   const app = read('public/js/app.js');
@@ -96,8 +97,8 @@ test('the page never uses the browser\'s own pop-ups (alert, confirm, prompt): p
 
 test('the page and its files are public; the page, style and scripts are always re-checked, compressed when the browser can take it, and "unchanged" (304) when it has them', async () => {
   const zlib = require('zlib');
-  for (const [url, type, file] of [['/', /^text\/html/, 'index.html'], ['/css/style.css', /^text\/css/], ...SCRIPTS.map(f => [`/js/${f}`, /^text\/javascript/]),
-    ['/manifest.json', /^application\/manifest\+json/], ['/icons/icon-192.png', /^image\/png$/], ['/fonts/inter-latin.woff2', /^font\/woff2$/]]) {
+  for (const [url, type, file] of [['/', /^text\/html/, 'index.html'], ['/css/style.css', /^text\/css/], ['/css/cinema.css', /^text\/css/], ['/css/modern.css', /^text\/css/], ...SCRIPTS.map(f => [`/js/${f}`, /^text\/javascript/]),
+    ['/manifest.json', /^application\/manifest\+json/], ['/icons/icon-192.png', /^image\/png$/], ['/fonts/inter-latin.woff2', /^font\/woff2$/], ['/fonts/limelight.woff2', /^font\/woff2$/]]) {
     const r = await s.get(url, { cookie: '' });
     assert.equal(r.status, 200, url);
     assert.match(r.headers['content-type'], type, url);

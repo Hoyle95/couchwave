@@ -56,7 +56,9 @@
 - **Works on phones**: keeps playing with the screen locked, installs as an app, and has an audio-only mode
   to save data. With the phone locked, the next song didn't always start; this version should fix that, so
   please [tell us](https://github.com/Hoyle95/couchwave/issues) if it still happens.
-- **Light and dark** themes.
+- **Three themes, each in light and dark**: Modern (the usual one), Cinema, and Legacy (the look before Modern).
+  The button at the top right picks, and each browser remembers its own.
+- **Always the latest page**: after an update, open tabs load the new one by themselves at the next song.
 
 **Hosting**
 
@@ -149,7 +151,7 @@ The DJ:
 | `lib/update.js` | `--update`: download, checksum, trial run, putting files in place, and going back. |
 | `lib/common.js`, `lib/tools.js` | Shared basics (folders, safe saving, times, YouTube links), and running yt-dlp, ffmpeg and ffprobe. |
 | `lib/dj.js` | The DJ. It only uses what `lib/start.js` hands it. |
-| `public/` | What browsers load: `index.html`, `css/style.css`, `js/`, `fonts/` and `icons/`. |
+| `public/` | What browsers load: `index.html`, `css/style.css` (the Legacy theme) and `css/cinema.css` and `css/modern.css` (the other two, each on top of it), `js/`, `fonts/` and `icons/`. |
 | `public/js/core.js` | The page's shared basics: helpers, names, profile pictures, and drawing lists. |
 | `public/js/profile.js` | Joining, logging out, your colour and emoji, and the theme. |
 | `public/js/player.js` | Playing in sync, the controls, skip votes, full screen, reactions and the lock screen. |

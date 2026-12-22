@@ -188,7 +188,8 @@ test('lots of searches and playlists at once: YouTube is read 3 at a time, the r
   const reads = () => { try { return fs.readFileSync(path.join(s.dir, 'list-reads.log'), 'utf8').trim().split('\n').map(Number); } catch { return []; } };
   await giveUp('stuck given up', 300);
   const alive = pid => { try { process.kill(pid, 0); return true; } catch { return false; } };
-  const searching = () => fs.readdirSync(s.dir).filter(f => f.startsWith('reading-') && alive(Number(f.slice(8)))).length;
+  const stopped = f => { fs.rmSync(path.join(s.dir, f), { force: true }); return false; };
+  const searching = () => fs.readdirSync(s.dir).filter(f => f.startsWith('reading-') && (alive(Number(f.slice(8))) || stopped(f))).length;
   await waitFor(() => !searching(), 5000, 'the search to stop once the pop-up is closed (left alone, it would take 20 seconds)');
   const ask = q => `POST /search HTTP/1.1\r\nHost: 127.0.0.1\r\nCookie: ${cookie}\r\nContent-Length: ${Buffer.byteLength(JSON.stringify({ q }))}\r\n\r\n${JSON.stringify({ q })}`;
   const both = net.connect(s.port, '127.0.0.1').on('error', () => {});
