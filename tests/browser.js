@@ -18,7 +18,7 @@ class Browser {
   static async launch() {
     const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'couchwave-browser-'));
     const proc = spawn(BROWSER, [
-      '--headless=new', '--mute-audio', '--no-first-run', '--no-default-browser-check', '--disable-gpu', '--disable-extensions',
+      '--headless=new', '--mute-audio', '--no-first-run', '--no-default-browser-check', '--disable-gpu', '--disable-extensions', '--disable-renderer-backgrounding',
       '--autoplay-policy=no-user-gesture-required', '--window-size=1280,900', '--remote-debugging-port=0', `--user-data-dir=${profile}`,
       '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1', ...(process.platform === 'linux' ? ['--no-sandbox'] : []), 'about:blank',
     ], { stdio: 'ignore' });
@@ -58,8 +58,8 @@ class Browser {
       this.ws.send(JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) }));
     });
   }
-  async newPage() {
-    const { browserContextId } = await this.send('Target.createBrowserContext');
+  async newPage(beside) {
+    const browserContextId = beside ? beside.contextId : (await this.send('Target.createBrowserContext')).browserContextId;
     const { targetId } = await this.send('Target.createTarget', { url: 'about:blank', browserContextId });
     const { sessionId } = await this.send('Target.attachToTarget', { targetId, flatten: true });
     const page = new Page(this, sessionId, browserContextId);

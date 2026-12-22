@@ -4,7 +4,7 @@ name: Docker
 on:
   push:
     branches: [main]
-    paths: ['Dockerfile', 'docker-entrypoint.sh', '.dockerignore', 'server.js', 'lib/**', '.github/workflows/docker.yml']
+    paths: ['Dockerfile', 'docker-entrypoint.sh', '.dockerignore', 'server.js', 'lib/**', 'public/**', '.github/workflows/docker.yml']
   release:
     types: [published]
   workflow_dispatch:

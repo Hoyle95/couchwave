@@ -202,7 +202,7 @@ function delButton(q, s) {
   const count = voters.length ? `<span class="delCount">${voters.length}/${people}</span>` : '';
   return `<button class="ghost del${voted ? ' voted' : ''}${count ? ' counted' : ''}" data-mine="${mine ? 1 : ''}" data-voted="${voted ? 1 : ''}" aria-pressed="${voted}" title="${esc(title)}" aria-label="${esc(title)}">${icon('trash')}${count}</button>`;
 }
-const redrawQueue = r => { if (!r || !r.ok) lastQueue = ''; return poll(); };
+const redrawQueue = r => { if (!r || !r.ok) drawnLists.delete($('queue')); return poll(); };
 $('queue').onclick = e => {
   const copy = e.target.closest('.copy');
   if (copy) return copyLink(copy.dataset.url, copy);
@@ -272,4 +272,4 @@ function drawLog() {
   drawList($('log'), lines.length ? lines : ['<li class="empty">Nothing yet</li>']);
   stickLog();
 }
-const QUEUE_BADGE = { ready: 'Ready', downloading: 'Downloading', waiting: 'Waiting', failed: 'Failed', searching: 'Searching' };
+const QUEUE_BADGE = { ready: 'Ready', downloading: 'Downloading', waiting: 'Waiting', failed: 'Failed' };

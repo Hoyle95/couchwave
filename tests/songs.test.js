@@ -8,7 +8,8 @@ const servers = testServers({ after });
 const playing = { current: song(1, 'Playing now', 'Zed', { duration: 100000 }) };
 const start = (config) => servers({ config, initial: playing });
 const inQueue = async (s, pred) => (await s.state()).queue.find(pred);
-const found = (q, words) => q && q.url && q.url.endsWith(('1' + words.replace(/\W/g, '') + '0000000000').slice(0, 11));
+const search = (s, q, as) => s.post('/search', { q }, { as });
+const addFound = async (s, q) => { const { url } = (await search(s, q)).json.songs[0]; await s.post('/add', { url }); return url; };
 const downloaded = s => fs.readdirSync(path.join(s.dir, 'data', 'downloads')).filter(f => !f.startsWith('test-'));
 const saved = (s, text) => waitFor(() => fs.readFileSync(s.statePath, 'utf8').includes(text), 3000, `"${text}" to be saved`);
 
@@ -30,10 +31,10 @@ test('a link: queued, downloaded, and its real title and channel (in any languag
     'UTF-8 comes through right, a title can hold anything, a video without a channel has none, and YouTube\'s " - Topic" is dropped');
 });
 
-test('yt-dlp is only ever allowed to read YouTube, and solves YouTube\'s challenges with the Node.js Couchwave runs on: for links, searches and playlists alike', async () => {
+test('yt-dlp is only ever allowed to read YouTube, ignores its own settings file, and solves YouTube\'s challenges with the Node.js Couchwave runs on: for links, searches and playlists alike', async () => {
   const s = await start();
   await s.post('/add', { url: yt('okay_000003') });
-  await s.post('/add', { url: 'some song' });
+  await search(s, 'some song');
   await s.post('/add', { url: 'https://www.youtube.com/playlist?list=PLtest', playlist: true });
   const sites = path.join(s.dir, 'yt-dlp-sites.log'), lines = () => { try { return fs.readFileSync(sites, 'utf8').trim().split('\n'); } catch { return []; } };
   await waitFor(() => lines().some(l => l.startsWith('download')) && lines().filter(l => l.startsWith('list')).length >= 2, 5000, 'a download, a search and a playlist');
@@ -41,21 +42,22 @@ test('yt-dlp is only ever allowed to read YouTube, and solves YouTube\'s challen
   const runtimes = fs.readFileSync(path.join(s.dir, 'yt-dlp-js.log'), 'utf8').trim().split('\n');
   assert.equal(runtimes.length, lines().length, 'every run of yt-dlp gets it');
   assert.ok(runtimes.every(r => r === `node:${process.execPath}`), `node with its full path, so no other JavaScript runtime is needed (${[...new Set(runtimes)]})`);
+  assert.ok(!fs.existsSync(path.join(s.dir, 'yt-dlp-own-settings.log')), 'and never the settings file whoever runs Couchwave has for yt-dlp');
 });
 
 test('a song\'s length is known in the queue before it downloads, when YouTube said it (searches and playlists)', async () => {
   const s = await servers({ initial: playing, env: { COUCHWAVE_FAKE_FREE_DISK: '0' } });
-  await s.post('/add', { url: 'daft punk' });
+  await addFound(s, 'daft punk');
   await s.post('/add', { url: 'https://www.youtube.com/playlist?list=PLtest', playlist: true });
   await s.post('/add', { url: yt('okay_000004') });
-  await waitFor(async () => (await s.state()).queue.length === 5 && !(await s.state()).queue.some(q => q.status === 'searching'), 5000, 'the search and the playlist');
+  await waitFor(async () => (await s.state()).queue.length === 5, 5000, 'the playlist');
   const lengths = Object.fromEntries((await s.state()).queue.map(q => [q.url.slice(-11), q.duration]));
   assert.deepEqual(lengths, { '1daftpunk00': 180, plist_00001: 100, plist_00003: 120, plist_00004: 130, okay_000004: undefined }, 'a link\'s length comes once it has downloaded');
 });
 
 test('not a YouTube link, a cut-off one, far too much text, someone\'s own YouTube list (Watch Later, likes, history), or nothing at all: refused, and nothing in Activity; a song from your Watch Later is added on its own', async () => {
   const s = await start();
-  assert.equal((await s.post('/add', { url: 'https://example.com/video' })).status, 400);
+  for (const url of ['https://example.com/video', 'daft punk']) assert.deepEqual([(await s.post('/add', { url })).status, (await s.post('/add', { url })).text], [400, 'Not a YouTube link'], url);
   assert.equal((await s.post('/add', { url: '   ' })).status, 400);
   assert.equal((await s.post('/add', { url: '\u0000\u0007' })).status, 400);
   const long = await s.post('/add', { url: 'x'.repeat(5000) });
@@ -80,48 +82,18 @@ test('not a YouTube link, a cut-off one, far too much text, someone\'s own YouTu
 test('control characters in a link or a song name can\'t stop Couchwave: they\'re taken out, and ones an older Couchwave saved just fail', async () => {
   const s = await start();
   assert.equal((await s.post('/add', { url: 'https://www.youtube.com/watch?v=\u0000' })).status, 204);
-  assert.equal((await s.post('/add', { url: 'daft\u0000punk' })).status, 204);
+  assert.equal((await search(s, 'daft\u0000punk')).json.songs[0].title, 'daft punk - top result', 'a space instead');
   assert.equal((await s.post('/add', { url: 'https://www.youtube.com/playlist?list=PLtest\u0000', playlist: true })).status, 204);
   await waitFor(async () => (await s.log()).some(l => /added playlist "Test Playlist" \(3 songs/.test(l)), 5000, 'the playlist');
-  await waitFor(() => inQueue(s, q => found(q, 'daft punk')), 5000, 'the search, with a space instead');
   await s.restart();
   const bad = 'https://www.youtube.com/watch?v=\u0000';
   const old = await servers({ initial: { ...playing, playlists: [{ id: 'playlist-1', link: bad + '&list=x', who: 'Alice' }], log: [{ t: Date.now(), by: 'Alice', text: 'is adding a playlist…', id: 'playlist-1' }],
     queue: [song(2, bad, 'Bob', { url: bad, status: 'downloading', file: undefined }), song(3, 'Searching', 'Cara', { url: null, status: 'searching', query: 'a\u0000b', file: undefined })] } });
-  await waitFor(async () => { const { queue } = await old.state(); return queue.length === 1 && queue[0].status === 'failed' && queue[0].error === 'Download error'; }, 5000, 'the link to fail and the search to go');
+  await waitFor(async () => { const { queue } = await old.state(); return queue.length === 1 && queue[0].status === 'failed' && queue[0].error === 'Download error'; }, 5000, 'the link to fail; a search saved by an older Couchwave is dropped');
   assert.ok((await old.log()).some(l => l.startsWith('Alice: couldn\'t read the playlist')));
   await old.logHas(/couldn't start yt-dlp: /);
   await old.post('/add', { url: yt('okay_000009') });
   await waitFor(() => inQueue(old, q => q.url === yt('okay_000009') && q.status === 'ready'), 5000, 'other songs to carry on downloading');
-});
-
-test('a song name: the result that matches best (not just YouTube\'s first, never a livestream or one already queued); nothing found says so', async () => {
-  const s = await start();
-  await s.post('/add', { url: 'daft punk' });
-  await waitFor(() => inQueue(s, q => found(q, 'daft punk')), 5000, 'the search');
-  assert.ok((await s.log()).some(l => /^Alice: added "(daft punk - top result|Song 1daftpunk00)" by Channel 1daftpunk00$/.test(l)));
-  await s.post('/add', { url: 'a-ha Take On Me' });
-  const q = await waitFor(() => inQueue(s, x => x.by === 'Alice' && x.url?.includes('aha_')), 5000, 'the second search');
-  assert.ok(q.url.endsWith('aha_take001'), 'Take On Me, not The Sun Always Shines on T.V.: ' + q.url);
-  await s.post('/add', { url: 'nothing' });
-  await waitFor(async () => (await s.log()).includes('Alice: couldn\'t find anything for "nothing"'), 5000, 'the empty search');
-  assert.equal((await s.state()).queue.length, 2, 'its "Searching" stand-in is gone');
-  await s.post('/add', { url: yt('1dupesong00') }, { as: 'Bob' });
-  await s.post('/add', { url: 'dupe song' });
-  await waitFor(async () => (await s.log()).some(l => /searched for "dupe song"/.test(l)), 5000, 'the search for a song already queued');
-  assert.equal((await s.state()).queue.filter(x => x.url === yt('1dupesong00')).length, 1, 'not added twice');
-  assert.ok((await s.log()).includes('Alice: searched for "dupe song": "dupe song - top result" is already in the queue'));
-});
-
-test('a song name shows "Searching" in the queue straight away, and keeps its place (the order asked)', async () => {
-  const s = await start();
-  await s.post('/add', { url: 'slow one' });
-  await s.post('/add', { url: 'fast two' });
-  let q = (await s.state()).queue;
-  assert.deepEqual([q[0].title, q[0].status, q[0].url], ['Searching for "slow one"…', 'searching', null], 'no link yet');
-  await waitFor(async () => (await s.state()).queue.every(x => x.status !== 'searching'), 5000, 'both searches');
-  q = (await s.state()).queue;
-  assert.ok(found(q[0], 'slow one') && found(q[1], 'fast two'), 'in the order asked, though "fast two" was found first: ' + q.map(x => x.url).join(', '));
 });
 
 test('searching from the pop-up: up to 5 results, best first, marked when already playing or queued; a result added gets its name and length straight away; what it says when nothing fits, when the name is empty, and when YouTube pushes back (then it waits, as downloads do); 10 searches a minute each', async () => {
@@ -133,6 +105,8 @@ test('searching from the pop-up: up to 5 results, best first, marked when alread
     'the livestream is left out');
   r = await search('queued song');
   assert.equal(r.json.songs[1].here, 'In the queue');
+  r = await search('a-ha Take On Me', 'Bob');
+  assert.equal(r.json.songs[0].url, yt('aha_take001'), 'best first: Take On Me, though YouTube put The Sun Always Shines on T.V. first');
   r = await search('fresh pick');
   const pick = r.json.songs[0];
   assert.equal((await s.post('/add', { url: pick.url })).status, 204);
@@ -201,9 +175,10 @@ test('lots of searches and playlists at once: YouTube is read 3 at a time, the r
   await giveUp('slow same song', 300);
   const bob = await bobs;
   assert.deepEqual([bob.status, bob.json?.songs?.[0]?.title], [200, 'slow same song - top result'], 'someone else searching for the same thing still gets their answer');
-  for (let i = 0; i < 7; i++) await s.post('/add', { url: `slow search ${i}` }, { as: i < 4 ? 'Alice' : 'Bob' });
+  const seven = Array.from({ length: 7 }, (_, i) => search(s, `slow search ${i}`, i < 4 ? 'Alice' : 'Bob'));
+  await waitFor(() => searching() === 3, 5000, 'three of them to start');
   await giveUp('slow never started', 100);
-  await waitFor(async () => (await s.state()).queue.every(x => x.status !== 'searching'), 10000, 'all seven searches');
+  assert.deepEqual((await Promise.all(seven)).map(r => r.status), Array(7).fill(200), 'all seven get their answer');
   await sleep(500);
   const already = reads().slice(5);
   assert.equal(already.length, 7, 'the one given up on while it waited its turn never read YouTube');
@@ -213,29 +188,6 @@ test('lots of searches and playlists at once: YouTube is read 3 at a time, the r
   await waitFor(async () => (await full.log()).includes('Alice: added playlist "Test Playlist" (1 song, 1 longer than 3 hours and 2 more than the queue has room for (500 songs) left out)'), 5000, 'the playlist, as far as it fits');
   const r = await full.post('/add', { url: yt('okay_000009') });
   assert.deepEqual([r.status, r.text], [409, 'The queue is full (500 songs). Add more once some have played']);
-});
-
-test('searches cut short by a restart start again; a "Searching" stand-in that was deleted stays deleted (Activity says what it found, not that it was added), but can still be undone', async () => {
-  const s = await start();
-  await s.post('/add', { url: 'slow restart' });
-  await s.post('/add', { url: 'slow gone' });
-  const gone = await inQueue(s, x => /slow gone/.test(x.title));
-  await s.post('/remove', { id: gone.id });
-  await saved(s, '"trash":[{');
-  await s.restart();
-  assert.equal((await s.state()).queue[0].status, 'searching', 'still searching after the restart');
-  await s.post('/add', { url: 'slow back' });
-  const back = await inQueue(s, x => /slow back/.test(x.title));
-  await s.post('/remove', { id: back.id });
-  await s.post('/undo', { id: back.id });
-  assert.equal((await inQueue(s, x => x.id === back.id)).status, 'searching', 'undone while it\'s still searching');
-  await waitFor(() => inQueue(s, x => x.id === back.id && found(x, 'slow back')), 6000, 'the undone one to be found');
-  await waitFor(() => inQueue(s, x => found(x, 'slow restart')), 6000, 'the search to finish after the restart');
-  await waitFor(async () => (await s.log()).includes('Alice: searched for "slow gone" and found "slow gone - top result" by Channel 1slowgone00'), 6000, 'the deleted one\'s search to finish too');
-  assert.ok(!(await s.log()).some(l => l.startsWith('Alice: added "slow gone - top result"')), 'not "added": it isn\'t in the queue');
-  assert.ok(!(await inQueue(s, x => x.id === gone.id)), 'it doesn\'t come back by itself');
-  await s.post('/undo', { id: gone.id });
-  await waitFor(() => inQueue(s, x => x.id === gone.id && found(x, 'slow gone')), 5000, 'undo: back, as the song found');
 });
 
 test('a playlist: every playable song (private ones, too-long ones, livestreams, premieres and ones already queued or playing left out, and counted), or just the one if asked', async () => {
@@ -274,15 +226,13 @@ test('a big playlist: the first 100 songs, fitted in fairly around other people\
   assert.ok(q.slice(21).every(x => x.status === 'waiting'), 'the rest wait until they move up (the 21st may be one that downloaded before Bob\'s song pushed it down)');
 });
 
-test('a playlist still being read when Couchwave restarts is read again afterwards; one stuck from an older version says it didn\'t finish', async () => {
+test('a playlist still being read when Couchwave restarts is read again afterwards', async () => {
   const s = await start();
   await s.post('/add', { url: 'https://www.youtube.com/playlist?list=PLslow', playlist: true });
   await s.restart();
   await waitFor(async () => (await s.log()).some(l => /added playlist/.test(l)), 8000, 'the playlist, after the restart');
   assert.ok((await s.log()).includes('Alice: added playlist "Test Playlist" (3 songs, 1 longer than 3 hours left out)'));
   assert.equal((await s.state()).queue.length, 3);
-  const old = await servers({ initial: { log: [{ t: Date.now() - 60000, by: 'Alice', text: 'is adding a playlist…' }] } });
-  assert.ok((await old.log()).includes('Alice: didn\'t finish adding a playlist (Couchwave restarted): add it again'));
 });
 
 test('a download that fails says why; YouTube\'s hiccups are retried by themselves (quietly), the rest wait for Retry', async () => {
@@ -364,12 +314,10 @@ test('longer than maxVideoHours (3 by default, any number of hours in config.jso
 
 test('a song name: results longer than maxVideoHours are passed over; if they all are, it says so', async () => {
   const s = await start();
-  await s.post('/add', { url: 'long song' });
-  const q = await waitFor(() => inQueue(s, q => q.url), 5000, 'the result');
-  assert.equal(q.url.slice(-11), '2longsong00', 'the second result: the first is too long');
+  assert.deepEqual((await search(s, 'long song')).json.songs.map(x => x.url.slice(-11)), ['2longsong00'], 'the second result: the first is too long');
   const t = await start({ maxVideoHours: 0.01 });
-  await t.post('/add', { url: 'long song' });
-  await waitFor(async () => (await t.log()).includes('Alice: couldn\'t find anything shorter than 1 minute for "long song"'), 5000, 'the log to say so');
+  const r = await search(t, 'long song');
+  assert.deepEqual([r.status, r.text], [404, 'Couldn\'t find anything shorter than 1 minute for "long song"']);
 });
 
 test('a video whose length YouTube doesn\'t say: measured from the file, and taken out (files and all) if it turns out too long', async () => {
@@ -382,13 +330,6 @@ test('a video whose length YouTube doesn\'t say: measured from the file, and tak
   await waitFor(async () => (await t.log()).includes('Alice: tried to add "Song nolen000002", but it\'s longer than 1 minute'), 5000, 'Activity to say why');
   assert.equal(await inQueue(t, q => q.url.endsWith('nolen000002')), undefined, 'not in the queue');
   await waitFor(() => downloaded(t).length === 0, 3000, 'its files deleted');
-});
-
-test('a too-long song left failed in the queue by an older Couchwave: taken out when it starts', async () => {
-  const s = await servers({ initial: { ...playing,
-    queue: [song(2, 'Old long one', 'Bob', { status: 'failed', error: 'Longer than 3 hours', file: undefined }), song(3, 'Fine one', 'Bob')] } });
-  assert.deepEqual((await s.state()).queue.map(q => q.title), ['Fine one']);
-  assert.ok((await s.log()).includes('Bob: tried to add "Old long one", but it\'s longer than 3 hours'));
 });
 
 test('downloadsAtOnce in config.json: how many download at the same time (the rest wait, in queue order)', async () => {
@@ -544,7 +485,7 @@ test('every kind of YouTube link is stored as one standard link, and a song alre
 test('adding songs has a speed limit: 30 a minute each (enough for a few searches\' worth of picks), then a polite refusal (others can still add)', async () => {
   const s = await start();
   for (let i = 0; i < 30; i++) assert.equal((await s.post('/add', { url: yt(`rate_${String(i).padStart(6, '0')}`) })).status, 204);
-  const r = await s.post('/add', { url: 'one more song' });
+  const r = await s.post('/add', { url: yt('rate_000031') });
   assert.equal(r.status, 429);
   assert.match(r.text, /^Slow down a little/);
   assert.equal((await s.post('/add', { url: yt('rate_000030') }, { as: 'Bob' })).status, 204, 'Bob isn\'t affected');

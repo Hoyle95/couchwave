@@ -4,8 +4,9 @@ const footerHome = $('footer').parentNode;
 const v = $('v'), seek = $('seek'), vol = $('vol');
 let joined = false, playingId = null, serverPaused = false, seeking = false, actionAt = 0;
 let logRev = '', chatRev = '', logList = [], chatList = [];
+let queueRev = '', queueList = [], looksRev = '', looks = { colors: {}, faces: {} };
 let historyRev = '', historyList = [], lastHistory = '';
-let lastQueue = '', lastUsers = '', lastColorsKey = '';
+let lastUsers = '', lastColorsKey = '';
 
 const getCookie = k => { try { return decodeURIComponent((document.cookie.match('(?:^|; )' + k + '=([^;]*)') || [])[1] || ''); } catch { return ''; } };
 const post = (url, data) => { actionAt = Date.now(); return fetch(url, { method: 'POST', body: JSON.stringify(data || {}) }).catch(() => null).finally(() => { actionAt = Date.now(); }); };

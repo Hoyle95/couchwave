@@ -1,7 +1,7 @@
 // ---------- Pause, play, seek, moving on and download pacing ----------
 const { test, describe, after } = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('fs'), path = require('path'), http = require('http');
+const fs = require('fs'), path = require('path'), http = require('http'), net = require('net');
 const { testServers, song, waitFor, sleep, secs, AT_ONCE } = require('./helpers');
 
 const start = testServers({ after });
@@ -102,6 +102,38 @@ test('video and audio files: whole, in parts (seeking), and the next song early'
   assert.equal(r.headers['content-type'], 'video/mp4', 'no audio copy: falls back to the video file');
   assert.equal((await s.get('/video/2')).status, 200, 'the next song can be fetched early (pages start it the instant this one ends)');
   assert.equal((await s.get('/video/77')).status, 404, 'not a song that\'s playing or ready');
+});
+
+test('leaving in the middle of a song closes its file, also when its answer waits behind another on the same connection (whether or not the song\'s length is known)', async () => {
+  for (const duration of [600, 0]) {
+    const s = await start({ initial: { paused: true, current: song(1, 'Song A', 'Alice', { duration, file: 'big.mp4' }) }, files: { 'big.mp4': Buffer.alloc(40 * 1024 * 1024, 1) },
+      nodeArgs: ['--require', path.join(__dirname, 'fakes', 'open-files.js')] });
+    const open = () => { try { return fs.readFileSync(path.join(s.dir, 'open-files'), 'utf8'); } catch { return ''; } };
+    const ask = `GET /video/1 HTTP/1.1\r\nHost: 127.0.0.1\r\nCookie: ${await s.cookie('Alice')}\r\n\r\n`;
+    const both = net.connect(s.port, '127.0.0.1').on('error', () => {});
+    both.write(ask + ask);
+    await waitFor(() => open() === '2', 5000, 'both to be read');
+    both.destroy();
+    await waitFor(() => open() === '0', 5000, `both files to be closed (length ${duration})`);
+  }
+});
+
+test('once a song has been sent, the next request on the same connection is answered straight away', async () => {
+  const size = 12 * 64 * 1024;
+  const s = await start({ initial: { paused: true, current: song(1, 'Song A', 'Alice', { duration: 40, file: 'a.mp4' }) }, files: { 'a.mp4': Buffer.alloc(size, 1) } });
+  const cookie = await s.cookie('Alice'), ask = url => `GET ${url} HTTP/1.1\r\nHost: 127.0.0.1\r\nCookie: ${cookie}\r\n\r\n`;
+  const wait = () => new Promise((resolve, reject) => {
+    let got = 0, sentAt = 0;
+    const c = net.connect(s.port, '127.0.0.1', () => c.write(ask('/video/1') + ask('/health'))).on('error', reject);
+    c.on('data', d => {
+      got += d.length;
+      if (!sentAt && got >= size) sentAt = Date.now();
+      if (d.includes('"ok":true')) { c.destroy(); resolve(Date.now() - sentAt); }
+    });
+  });
+  let best = Infinity;
+  for (let i = 0; i < 3 && best > 100; i++) best = Math.min(best, await wait());
+  assert.ok(best <= 100, `${best} ms after the song (fastest of 3)`);
 });
 
 async function readWithStall(s, url, { pauseAt, stall, window }) {

@@ -32,6 +32,32 @@ test('a download that\'s stopped takes what it started (like ffmpeg, joining the
   await waitFor(() => !going(), 5000, 'it to be stopped too');
 });
 
+test('stopping Couchwave stops a search it has going too, not only downloads', async () => {
+  const s = await start({ initial: playing });
+  s.post('/search', { q: 'stuck when stopping' }).catch(() => {});
+  const file = await waitFor(() => fs.readdirSync(s.dir).find(f => f.startsWith('reading-')), 5000, 'the search to start');
+  const alive = () => { try { process.kill(Number(file.slice(8)), 0); return true; } catch { return false; } };
+  assert.ok(alive());
+  await s.command('--stop');
+  await waitFor(() => !alive(), 5000, 'it to stop (left alone, it would take 20 seconds)');
+});
+
+test('while nothing changes, open pages aren\'t told to ask for news (the room is still saved now and then)', async () => {
+  const s = await start({ env: { COUCHWAVE_TIME_SCALE: '0.01' }, config: { updateCheck: false }, initial: playing });
+  const cookie = await s.cookie('Alice');
+  let told = 0;
+  const live = http.get({ host: '127.0.0.1', port: s.port, path: '/events', headers: { Cookie: cookie } }, res => res.on('data', d => { if (/changed/.test(d)) told++; })).on('error', () => {});
+  await s.state();
+  await sleep(1500);
+  const before = told, savedAt = fs.statSync(s.statePath).mtimeMs;
+  await waitFor(() => fs.statSync(s.statePath).mtimeMs > savedAt, 5000, 'a save');
+  await sleep(1000);
+  assert.equal(told, before);
+  await s.post('/chat', { text: 'news' });
+  await waitFor(() => told > before, 3000, 'the page to be told of a message');
+  live.destroy();
+});
+
 test('ffmpeg getting stuck is stopped (after 30 minutes), and the song still plays, without its audio-only copy', async () => {
   const s = await start({ env: { COUCHWAVE_TOOL_MINUTES: '0.02', COUCHWAVE_FAKE_HANG: 'ffmpeg' }, initial: playing, expectProblems: /ffmpeg was still going/ });
   await s.post('/add', { url: yt('okay_000006') });
@@ -153,10 +179,10 @@ test('the downloads folder deleted while Couchwave runs: it\'s made again, and s
 });
 
 test('yt-dlp isn\'t updated while it\'s in use: it waits 5 minutes and looks again', async () => {
-  const s = await start({ env: { COUCHWAVE_TIME_SCALE: '0.02' }, initial: { ...playing, queue: [song(2, 'Searching', 'Cara', { url: null, status: 'searching', query: 'slow one', file: undefined })] } });
+  const s = await start({ env: { COUCHWAVE_TIME_SCALE: '0.02' }, initial: { ...playing, queue: [song(2, 'Slow one', 'Cara', { url: yt('slow_000001'), status: 'waiting', file: undefined })] } });
   const checked = () => fs.existsSync(path.join(s.dir, 'update-checks.log'));
-  await waitFor(async () => (await s.state()).queue.every(q => q.status !== 'searching'), 5000, 'the search');
-  assert.equal(checked(), false, 'not while it was reading YouTube');
+  await waitFor(async () => (await s.state()).queue.every(q => q.status === 'ready'), 5000, 'the download');
+  assert.equal(checked(), false, 'not while it was downloading');
   await waitFor(checked, 10000, 'it to look again');
 });
 
@@ -214,7 +240,7 @@ test('youtubeCookies in config.json: handed to yt-dlp for downloads and for sear
   fs.writeFileSync(path.join(s.dir, 'data', 'youtube-cookies.txt'), '# Netscape HTTP Cookie File\n');
   await s.restart();
   await s.post('/add', { url: yt('cook_000001') });
-  await s.post('/add', { url: 'cookie search' });
+  await s.post('/search', { q: 'cookie search' });
   const used = path.join(s.dir, 'cookies-used.log');
   await waitFor(() => fileHas(used, /^download --cookies .*youtube-cookies\.txt$/m) && fileHas(used, /^list --cookies .*youtube-cookies\.txt$/m), 5000, 'both to use the cookies file');
   const b = await start({ config: { youtubeCookies: 'Firefox' }, initial: playing });
@@ -227,11 +253,12 @@ test('a backup of the accounts, logins, queue and settings once a day, keeping t
   await s.state();
   const backups = path.join(s.dir, 'data', 'backups'), day = path.join(backups, today());
   await waitFor(() => fs.existsSync(path.join(day, 'state.json')), 5000, 'today\'s backup');
-  for (const f of ['state.json', 'logins.json', 'config.json']) assert.ok(fs.existsSync(path.join(day, f)), f);
+  for (const f of ['state.json', 'config.json']) assert.ok(fs.existsSync(path.join(day, f)), f);
   await s.stop();
   for (let i = 1; i <= 9; i++) fs.mkdirSync(path.join(backups, `2020-01-0${i}`));
+  fs.mkdirSync(path.join(backups, '2020-01-09.making'));
   await s.start();
-  await waitFor(() => fs.readdirSync(backups).length === 7, 5000, 'only the last 7 days to be kept');
+  await waitFor(() => fs.readdirSync(backups).length === 7, 5000, 'only the last 7 days to be kept (and nothing half-made)');
   const kept = fs.readdirSync(backups).sort();
   assert.equal(kept[0], '2020-01-04', 'the oldest went');
   assert.equal(kept.at(-1), today(), 'today\'s is kept');
@@ -249,6 +276,7 @@ test('a backup of the accounts, logins, queue and settings once a day, keeping t
   fs.rmSync(dj, { recursive: true });
   await s.start();
   await waitFor(() => fs.existsSync(path.join(day, 'state.json')), 5000, 'today\'s backup, once it can be made');
+  for (const f of ['accounts.json', 'login-key']) assert.ok(fs.existsSync(path.join(day, f)), f);
 });
 
 test('/health, for uptime monitors and Docker: OK without logging in, and a problem (503) while saving or reading accounts fails, until it\'s fixed', async () => {

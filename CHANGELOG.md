@@ -6,24 +6,40 @@ Changes to Couchwave, newest first. "Unreleased" is what's been added since the 
 
 ### Added
 
-- **Two new themes, each in light and dark.** The button at the top right, which used to switch light and dark, now
-  opens a small menu to pick light or dark and the theme. Each browser remembers its own. **Couchwave looks different
-  after this update**: everyone gets Modern until they pick another.
-  - **Modern**, the new default: plain and clean with lime highlights, and its own layout. The search is in the top bar, the
-    video is as big as fits, and the chat runs down the side. On a phone held upright the video stays in sight while
-    you scroll, and on a very wide screen the queue gets its own column.
-  - **Cinema**: velvet curtains, a lit-up marquee around the video, the history as a strip of film and the queue as
-    tickets, laid out as before.
+- **Two new themes, each in light and dark.** Pick one with the button at the top right; each browser remembers its
+  own. **Couchwave looks different after this update**: everyone gets Modern until they pick another.
+  - **Modern**, the new default: clean, with lime highlights and a new layout. The search is in the top bar, the video
+    is as big as fits, and the chat runs down the side. On a phone held upright the video stays in sight as you scroll.
+  - **Cinema**: velvet curtains, a lit-up marquee, the history as film and the queue as tickets. Same layout as before.
   - **Legacy**: the look so far.
 
 ### Changed
 
-- **After an update, tabs that are already open load the new page by themselves**: when the song changes, or straight
-  away if nothing is playing. Never while someone is typing or in full screen, unless half an hour has gone by. (Tabs
-  open from before this version still need refreshing once.)
-- The app icon and the browser tab icon are lime green, to match Modern. If you installed Couchwave as an app, your
-  device may keep the old icon until you install it again.
-- The "Designed by" line at the bottom of the page is gone.
+- **After an update, open tabs load the new page by themselves**: when the song changes, or straight away if nothing is
+  playing. They wait while someone is typing or in full screen, for half an hour at most. (Tabs open from before this
+  version need refreshing once.)
+- **Couchwave ignores this computer's own yt-dlp settings file** (like `~/.config/yt-dlp/config`, or
+  `%APPDATA%\yt-dlp\config` on Windows), which could break songs. If yours got you around YouTube's bot check, try
+  `youtubeCookies` in `config.json` instead.
+- **Updating from v0.2.0 or older: everyone logs in once more.** Accounts and passwords are kept.
+- Songs an older version was still searching for when it stopped are dropped.
+- Pages fetch less: nothing extra while the room is quiet, and the queue, colours and emojis only when they change.
+- The app and tab icons are lime green. If you installed Couchwave as an app, it may keep the old one until you install
+  it again.
+- The "Designed by" line at the bottom of the page and the "You" heading on the join screen are gone.
+
+### Fixed
+
+- **Opening Couchwave in lots of tabs could leave the page hanging.**
+- **Updating on a slow disk could restart Couchwave several times**, with old and new files mixed. Now it restarts once.
+  (This helps from the update after this one.)
+- Stopping, restarting or updating left searches and ffmpeg running. They now stop too.
+- Song files could stay open after someone skipped ahead, and the end of one could hold up the next.
+- Someone joining just as you reset a password or deleted an account could undo it, or be lost.
+- `--set-password` said "Done" for an account deleted while you typed. Now it says nothing was changed.
+- A backup cut short, by a power cut for example, was never deleted.
+- Pressing Join twice quickly logged in twice.
+- The Windows installer forgot `COUCHWAVE_NO_BROWSER` and `COUCHWAVE_TASK` when it started again as administrator.
 
 ## v0.6.0 beta (2026-12-15)
 

@@ -2,7 +2,7 @@
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs'), path = require('path');
-const { testServers, ROOT, PASSWORD } = require('./helpers');
+const { testServers, song, yt, ROOT, PASSWORD } = require('./helpers');
 
 const start = testServers({ after });
 let s;
@@ -20,9 +20,9 @@ test('this computer\'s home-network addresses, for the join screen: only for a v
     assert.ok(Array.isArray((await s.get('/room', { cookie: '', headers: { Host: host } })).json.home), host);
   }
   const viaTunnel = (await s.get('/room', { cookie: '', headers: { 'X-Forwarded-For': '203.0.113.5' } })).json;
-  assert.deepEqual(viaTunnel, { public: false }, 'not for a visitor from elsewhere, even through a tunnel or proxy on this computer');
+  assert.equal(viaTunnel.home, undefined, 'not for a visitor from elsewhere, even through a tunnel or proxy on this computer');
   const quietProxy = (await s.get('/room', { cookie: '', headers: { Host: 'couchwave.example.com' } })).json;
-  assert.deepEqual(quietProxy, { public: false }, 'nor through a proxy on this computer that doesn\'t say who\'s visiting (the address it was asked for gives it away)');
+  assert.equal(quietProxy.home, undefined, 'nor through a proxy on this computer that doesn\'t say who\'s visiting (the address it was asked for gives it away)');
 });
 
 test('the version, for the footer: only for people who are logged in', async () => {
@@ -78,6 +78,8 @@ test('the one-line installers have no syntax errors (install.ps1 checked on Wind
     const r = spawnSync('bash', ['-n', path.join(ROOT, 'install.sh')], { encoding: 'utf8' });
     assert.equal(r.status, 0, r.stderr);
   }
+  const ps = read('install.ps1'), again = /^ +\$again = .*$/m.exec(ps)[0];
+  for (const name of new Set(ps.match(/COUCHWAVE_[A-Z_]+/g))) if (name !== 'COUCHWAVE_URL') assert.ok(again.includes(`\`$env:${name}=`), `${name} is passed on when it starts again as administrator`);
   assert.doesNotMatch(fs.readFileSync(path.join(ROOT, 'install.sh'), 'latin1'), /\r/, 'install.sh has Unix line endings (bash can\'t run it otherwise)');
 });
 
@@ -147,6 +149,23 @@ test('big status replies are compressed; small ones aren\'t worth it', async () 
   assert.equal(r.headers['content-encoding'], 'gzip');
   assert.ok(JSON.parse(zlib.gunzipSync(r.body)).chat.length >= 18);
   assert.equal((await s.get('/room', { cookie: '', headers: { 'Accept-Encoding': 'gzip' } })).headers['content-encoding'], undefined);
+});
+
+test('the queue is only sent when it isn\'t the one the page has: after a new song or a vote to remove one, but not in between', async () => {
+  const q = await start({ initial: { current: song(1, 'Playing', 'Zed', { duration: 100000 }), queue: [song(2, 'Queued', 'Zed')] } });
+  let rev = (await q.state()).queueRev;
+  const news = async () => { const { queue, queueRev } = (await q.get(`/state?queue=${rev}`)).json; rev = queueRev; return queue; };
+  assert.equal(await news(), undefined, 'nothing new');
+  await q.state('Bob'); await q.state('Cara');
+  await q.post('/remove', { id: 2, vote: true }, { as: 'Bob' });
+  assert.deepEqual((await news()).map(x => x.removeVoters), [['Bob']]);
+  assert.equal(await news(), undefined, 'just once');
+  await q.post('/add', { url: yt('okay_000001') });
+  assert.equal((await news()).length, 2);
+  const { looksRev } = await q.state(), looks = async () => { const { colors, faces } = (await q.get(`/state?looks=${looksRev}`)).json; return [colors, faces?.Bob]; };
+  assert.deepEqual(await looks(), [undefined, undefined], 'and so are colours and emojis');
+  await q.post('/face', { face: '🐸' }, { as: 'Bob' });
+  assert.deepEqual(await looks(), [{}, '🐸']);
 });
 
 test('a broken request (an address it can\'t read, or one cut off halfway) gets nowhere, and Couchwave carries on', async () => {

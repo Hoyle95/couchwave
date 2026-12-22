@@ -35,10 +35,10 @@ function makeZip(files) {
   return Buffer.concat([...parts, dir, end]);
 }
 const filesUnder = rel => (fs.statSync(path.join(ROOT, rel)).isFile() ? [rel] : fs.readdirSync(path.join(ROOT, rel)).flatMap(n => filesUnder(`${rel}/${n}`)));
-function release(version, change = s => s) {
+function release(version, change = s => s, changed = []) {
   const files = ['server.js', ...filesUnder('lib'), ...filesUnder('public'), 'update.cmd'].map(name => ({ name, data: name === 'server.js'
     ? Buffer.from(change(fs.readFileSync(path.join(ROOT, name), 'utf8').replace(/const VERSION = '[^']+'/, `const VERSION = '${version}'`)))
-    : fs.readFileSync(path.join(ROOT, name)) }));
+    : Buffer.concat([fs.readFileSync(path.join(ROOT, name)), Buffer.from(changed.includes(name) ? '\n' : '')]) }));
   return makeZip([...files, { name: `NEW-IN-${version}.txt`, data: Buffer.from('new\n') }]);
 }
 async function github(zip, { version = NEW, digest } = {}) {
@@ -144,6 +144,21 @@ describe('updating', { concurrency: AT_ONCE }, () => {
       assert.equal(r.status, 0, `${r.out}\n---- node --watch said ----\n${said}\n---- server.log ----\n${log}`);
       assert.match(r.out, /Done: Couchwave is now v9\.9\.9/);
       assert.match((await f.cli(['--status'])).out, /^Couchwave v9\.9\.9 is running/m);
+    } finally { await f.cli(['--stop']); watcher.kill(); await sleep(300); }
+  });
+
+  test('under node --watch, on a slow disk: restarts once, when every file is in place, never with old and new ones mixed', async () => {
+    const f = await folder(), url = await github(release(NEW, s => s, ['lib/common.js', 'lib/room.js', 'lib/web.js']));
+    const watcher = spawn(process.execPath, ['--watch', 'server.js'], { cwd: f.dir, env: f.env, stdio: 'ignore' });
+    const starts = () => (fs.readFileSync(path.join(f.dir, 'data', 'server.log'), 'utf8').match(/Running on http/g) || []).length;
+    try {
+      await f.up();
+      await waitFor(() => starts() === 1, 5000, 'the log to say it started');
+      const r = await f.cli(['--update'], { COUCHWAVE_RELEASES_URL: url, COUCHWAVE_TIME_SCALE: '1', NODE_OPTIONS: `--require "${path.join(__dirname, 'fakes', 'slow-disk.js').replace(/\\/g, '/')}"` });
+      assert.equal(r.status, 0, r.out);
+      await sleep(2000);
+      assert.equal(starts(), 2, 'once before the update and once after');
+      assert.deepEqual(fs.readdirSync(path.join(f.dir, 'lib')).filter(n => !n.endsWith('.js')), [], 'nothing left behind');
     } finally { await f.cli(['--stop']); watcher.kill(); await sleep(300); }
   });
 

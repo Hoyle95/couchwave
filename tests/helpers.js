@@ -11,16 +11,19 @@ const secs = n => n * 1000 * TIME;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 const SLOW = process.env.CI ? 3 : 1;
+const NO_ANSWER = 15000 * SLOW;
 const AT_ONCE = Math.max(1, Math.min(4, os.availableParallelism() - 1));
 
 async function waitFor(fn, ms = 5000, what = 'condition') {
   ms *= SLOW;
-  const end = Date.now() + ms;
+  let end = Date.now() + ms;
   for (;;) {
+    const asked = Date.now();
     let timer;
-    const late = new Promise((_, no) => { timer = setTimeout(() => no(new Error(`timed out after ${ms}ms waiting for: ${what} (it stopped answering)`)), Math.max(end - Date.now(), 2000)); });
+    const late = new Promise((_, no) => { timer = setTimeout(() => no(new Error(`no answer for ${NO_ANSWER}ms while waiting for: ${what}`)), NO_ANSWER); });
     const v = await Promise.race([fn(), late]).finally(() => clearTimeout(timer));
     if (v) return v;
+    if (Date.now() - asked > 1000) end += Date.now() - asked;
     if (Date.now() > end) throw new Error(`timed out after ${ms}ms waiting for: ${what}`);
     await sleep(50);
   }

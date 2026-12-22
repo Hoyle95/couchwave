@@ -33,8 +33,8 @@ in [docs/FEATURES.md](docs/FEATURES.md#for-developers); how people install and r
 
 ## Tests
 
-- `node --test` runs everything (about 45 seconds). On a PC with 6 or more CPU threads, use
-  `node --test --test-concurrency=4` (about 55 seconds): Node otherwise runs so many files at once that tests can
+- `node --test` runs everything (about two minutes). On a PC with 6 or more CPU threads, use
+  `node --test --test-concurrency=4` (about a minute and a half): Node otherwise runs so many files at once that tests can
   time out. (With fewer, leave it off: it would run more at once, not less.)
 - Each test gets its own throwaway server in a temporary folder with stand-ins for yt-dlp, ffmpeg and ffprobe
   (`tests/fakes/`), so it needs no internet and never touches a real install. Add or adjust tests with every
@@ -53,7 +53,8 @@ in [docs/FEATURES.md](docs/FEATURES.md#for-developers); how people install and r
   files build and try the Docker image (`docker.yml`). Check those runs after pushing:
   Linux and Windows differ in file watching, line endings and process handling, and CI machines are slower.
 - A test that fails only under load is usually measuring the wrong thing: fix what it measures rather than
-  just raising a time limit.
+  just raising a time limit. (On a busy PC the whole test browser can pause for seconds: `waitFor` in
+  `tests/helpers.js` doesn't count that time, so it isn't the cause.)
 - Avoid real YouTube in tests and checks: YouTube answers bursts of requests with bot checks. When a real run is
   needed, keep it tiny and stop it as soon as the answer is known.
 
