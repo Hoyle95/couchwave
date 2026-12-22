@@ -4,6 +4,16 @@ Changes to Couchwave, newest first. "Unreleased" is what's been added since the 
 
 ## Unreleased
 
+Nothing yet.
+
+## v0.7.0 beta (2026-12-22)
+
+A new look: two new themes, each in light and dark, with Modern as the new default. Also: open tabs load new versions
+by themselves, updates restart Couchwave only once, and a full review of the code fixed a batch of smaller problems.
+**Download `couchwave-v0.7.0-beta.zip`** from the release (not "Source code").
+**Updating?** Double-click `update.cmd` on Windows, or run `node server.js --update` (in Docker, pull the new
+image): settings, data and logins are kept. Then refresh any tab that was already open, this once.
+
 ### Added
 
 - **Two new themes, each in light and dark.** Pick one with the button at the top right; each browser remembers its
