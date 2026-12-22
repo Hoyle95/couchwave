@@ -147,6 +147,18 @@ describe('updating', { concurrency: AT_ONCE }, () => {
     } finally { await f.cli(['--stop']); watcher.kill(); await sleep(300); }
   });
 
+  test('under node --watch, with files nobody has read for days (Windows notes each read, which looks like a change): starts once', { skip: process.platform !== 'win32' && 'Windows only' }, async () => {
+    const f = await folder(), days = new Date(Date.now() - 2 * 86400000);
+    for (const name of ['config.json', ...fs.readdirSync(path.join(f.dir, 'lib')).map(n => `lib/${n}`)]) fs.utimesSync(path.join(f.dir, name), days, days);
+    await sleep(1000);
+    const watcher = spawn(process.execPath, ['--watch', 'server.js'], { cwd: f.dir, env: f.env, stdio: 'ignore' });
+    try {
+      await f.up();
+      await sleep(2500);
+      assert.equal((fs.readFileSync(path.join(f.dir, 'data', 'server.log'), 'utf8').match(/Running on http/g) || []).length, 1);
+    } finally { await f.cli(['--stop']); watcher.kill(); await sleep(300); }
+  });
+
   test('under node --watch, on a slow disk: restarts once, when every file is in place, never with old and new ones mixed', async () => {
     const f = await folder(), url = await github(release(NEW, s => s, ['lib/common.js', 'lib/room.js', 'lib/web.js']));
     const watcher = spawn(process.execPath, ['--watch', 'server.js'], { cwd: f.dir, env: f.env, stdio: 'ignore' });

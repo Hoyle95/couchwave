@@ -4,7 +4,9 @@ Changes to Couchwave, newest first. "Unreleased" is what's been added since the 
 
 ## Unreleased
 
-Nothing yet.
+### Fixed
+
+- **On Windows, Couchwave could start twice within a second** when it hadn't run for a while, or had just been unzipped.
 
 ## v0.7.0 beta (2026-12-22)
 
