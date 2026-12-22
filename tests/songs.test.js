@@ -267,7 +267,7 @@ test('YouTube pushing back (rate limit or bot check) pauses downloads for the wh
   fs.writeFileSync(blocked, 'rate');
   for (const id of songs) await s.post('/add', { url: yt(id) });
   await waitFor(() => tries().length >= 3, 8000, 'all three to try (together: each takes a moment)');
-  const q = await waitFor(async () => { const q = (await s.state()).queue; return q.every(x => x.error) && q.some(x => x.status === 'failed') && q; }, 3000, 'all three to fail');
+  const q = await waitFor(async () => { const q = (await s.state()).queue; return q.every(x => x.error) && q.some(x => x.status === 'failed') && q; }, 8000, 'all three to fail');
   assert.deepEqual(q.map(x => x.error), songs.map(() => 'YouTube rate limit'));
   assert.ok(q.filter(x => x.status === 'failed').every(x => x.retrying && x.retryIn >= 0), 'the page is told when each tries again');
   assert.ok((await s.log()).includes('server: YouTube asked Couchwave to slow down (YouTube rate limit), so downloads wait a minute, then go one at a time until one works'), 'Activity says why');

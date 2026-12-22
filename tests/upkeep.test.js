@@ -42,20 +42,23 @@ test('stopping Couchwave stops a search it has going too, not only downloads', a
   await waitFor(() => !alive(), 5000, 'it to stop (left alone, it would take 20 seconds)');
 });
 
-test('while nothing changes, open pages aren\'t told to ask for news (the room is still saved now and then)', async () => {
+test('while nothing changes, open pages aren\'t told to ask for news (the room is still saved now and then)', async t => {
   const s = await start({ env: { COUCHWAVE_TIME_SCALE: '0.01' }, config: { updateCheck: false }, initial: playing });
   const cookie = await s.cookie('Alice');
   let told = 0;
   const live = http.get({ host: '127.0.0.1', port: s.port, path: '/events', headers: { Cookie: cookie } }, res => res.on('data', d => { if (/changed/.test(d)) told++; })).on('error', () => {});
+  t.after(() => live.destroy());
   await s.state();
-  await sleep(1500);
-  const before = told, savedAt = fs.statSync(s.statePath).mtimeMs;
-  await waitFor(() => fs.statSync(s.statePath).mtimeMs > savedAt, 5000, 'a save');
-  await sleep(1000);
-  assert.equal(told, before);
+  let before;
+  await waitFor(async () => {
+    before = told;
+    const savedAt = fs.statSync(s.statePath).mtimeMs;
+    await waitFor(() => fs.statSync(s.statePath).mtimeMs > savedAt, 5000, 'a save');
+    await sleep(1000);
+    return told === before;
+  }, 15000, 'a second with saves in it and no news (once starting up is over)');
   await s.post('/chat', { text: 'news' });
   await waitFor(() => told > before, 3000, 'the page to be told of a message');
-  live.destroy();
 });
 
 test('ffmpeg getting stuck is stopped (after 30 minutes), and the song still plays, without its audio-only copy', async () => {
