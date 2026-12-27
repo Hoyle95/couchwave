@@ -225,6 +225,30 @@ test('loading a song quickly: its whole index comes at full speed, however long 
   assert.ok(middle >= 3 && middle < 8 && beginning > 9, `joining in the middle gets the index and little of the start, which is skipped: ${middle.toFixed(1)} MB, and ${beginning.toFixed(1)} MB at the beginning`);
 });
 
+test('the playing song\'s file goes missing: it\'s downloaded again and Activity says so, instead of silence until it would have ended', async () => {
+  const s = await start({ initial: { current: song(1, 'Song A', 'Alice', { duration: 1000, file: 'gone.mp4' }) } });
+  fs.rmSync(path.join(s.dir, 'data', 'downloads', 'gone.mp4'));
+  await waitFor(async () => (await s.log()).some(l => /"Song A" stopped because its file went missing/.test(l)), 15000, 'Activity to say so');
+  await waitFor(async () => (await s.state()).current?.id === 1, 15000, 'it to play again');
+  assert.equal((await s.get('/video/1')).status, 200);
+});
+
+test('one person can\'t hold hundreds of songs open: past 40, the oldest is closed; asking for news has a limit too', async () => {
+  const s = await start({ initial: { paused: true, current: song(1, 'Song A', 'Alice', { duration: 1000, file: 'big.mp4' }) }, files: { 'big.mp4': Buffer.alloc(30e6, 1) } });
+  const cookie = await s.cookie('Alice'), closed = [];
+  const open = i => new Promise(ok => http.get({ port: s.port, path: '/video/1', agent: false, headers: { Cookie: cookie } }, r => {
+    r.once('data', () => ok(r)).on('error', () => {}).on('close', () => closed.push(i));
+  }).on('error', () => ok(null)));
+  const all = [];
+  for (let i = 0; i < 43; i++) all.push(await open(i));
+  await waitFor(() => closed.length >= 3, 5000, 'the oldest to close');
+  assert.deepEqual(closed.sort((a, b) => a - b), [0, 1, 2]);
+  all.forEach(r => r?.destroy());
+  const codes = await Promise.all(Array.from({ length: 320 }, () => s.get('/state').then(r => r.status)));
+  assert.ok(codes.includes(429) && codes.filter(c => c === 200).length >= 250, 'about 300 in 10 seconds');
+  assert.equal((await s.get('/state', { as: 'Bob' })).status, 200, 'others carry on');
+});
+
 test('even volume: songs from before are measured 2 at a time when it starts, not all at once', async () => {
   const s = await start({ initial: { current: song(1, 'Playing', 'Alice', { duration: 10000 }), queue: Array.from({ length: 7 }, (_, i) => song(i + 2, 'Saved ' + i)) } });
   const measured = () => JSON.parse(fs.readFileSync(s.statePath, 'utf8')).queue.filter(q => q.gain).length;

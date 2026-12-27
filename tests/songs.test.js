@@ -185,11 +185,26 @@ test('lots of searches and playlists at once: YouTube is read 3 at a time, the r
   const already = reads().slice(5);
   assert.equal(already.length, 7, 'the one given up on while it waited its turn never read YouTube');
   assert.ok(Math.max(...already) <= 2, `at most 3 at once (how many were already reading as each started: ${already})`);
-  const full = await servers({ initial: { ...playing, queue: Array.from({ length: 499 }, (_, i) => ({ id: i + 2, url: yt(`full_${String(i).padStart(6, '0')}`), title: `Queued ${i}`, by: 'Bob', status: 'failed', error: 'Unavailable' })) } });
+  const full = await servers({ initial: { ...playing, queue: Array.from({ length: 499 }, (_, i) => ({ id: i + 2, url: yt(`full_${String(i).padStart(6, '0')}`), title: `Queued ${i}`, by: i % 2 ? 'Bob' : 'Cara', status: 'failed', error: 'Unavailable' })) } });
   assert.equal((await full.post('/add', { url: yt('plist_00001') + '&list=PLtest', playlist: true })).status, 204);
   await waitFor(async () => (await full.log()).includes('Alice: added playlist "Test Playlist" (1 song, 1 longer than 3 hours and 2 more than the queue has room for (500 songs) left out)'), 5000, 'the playlist, as far as it fits');
   const r = await full.post('/add', { url: yt('okay_000009') });
   assert.deepEqual([r.status, r.text], [409, 'The queue is full (500 songs). Add more once some have played']);
+});
+
+test('one person can\'t get in everyone\'s way: slow playlists leave room for searches (5 at a time each), and nobody can have more than 300 songs in the queue', async () => {
+  const s = await servers({ initial: { ...playing, queue: Array.from({ length: 299 }, (_, i) => ({ id: i + 2, url: yt(`mine_${String(i).padStart(6, '0')}`), title: `Queued ${i}`, by: 'Bob', status: 'failed', error: 'Unavailable' })) } });
+  const slow = [];
+  for (let i = 0; i < 6; i++) slow.push(await s.post('/add', { url: `https://www.youtube.com/playlist?list=stuck${i}`, playlist: true }));
+  assert.deepEqual(slow.map(r => r.status), [204, 204, 204, 204, 204, 429]);
+  assert.match(slow[5].text, /last 5 playlists are still being added/);
+  const asked = Date.now();
+  assert.equal((await search(s, 'a quick one', 'Bob')).status, 200);
+  assert.ok(Date.now() - asked < 10000, 'answered while the playlists are still being read');
+  assert.equal((await s.post('/add', { url: yt('okay_000001') }, { as: 'Bob' })).status, 204, 'Bob\'s 300th');
+  const more = await s.post('/add', { url: yt('okay_000002') }, { as: 'Bob' });
+  assert.deepEqual([more.status, more.text], [409, 'You have 300 songs in the queue, the most one person can. Add more once some have played']);
+  assert.equal((await s.post('/add', { url: yt('okay_000002') }, { as: 'Cara' })).status, 204, 'others still can');
 });
 
 test('a playlist: every playable song (private ones, too-long ones, livestreams, premieres and ones already queued or playing left out, and counted), or just the one if asked', async () => {

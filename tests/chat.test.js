@@ -84,6 +84,19 @@ test('up to 10 pages each get instant updates at once (any more just check in ev
   for (const p of [...pages, extra, cara, again]) p.close();
 });
 
+test('a page that has stopped reading its updates is let go once 64 KB are waiting for it (it connects again by itself); the others still get theirs', async () => {
+  const s = await start();
+  await s.stop();
+  const out = require('child_process').execFileSync(process.execPath, ['-e', `
+    const room = require('./lib/room'), page = waiting => ({ writableLength: waiting, got: 0, gone: false, write() { this.got++; }, destroy() { this.gone = true; } });
+    const stuck = page(70000), slow = page(60000), fine = page(0);
+    for (const p of [stuck, slow, fine]) room.listeners.add(p);
+    room.tell('react', { e: 'x' });
+    process.stdout.write(JSON.stringify([stuck, slow, fine].map(p => [p.gone, p.got, room.listeners.has(p)])));
+    process.exit(0);`], { cwd: s.dir }).toString();
+  assert.deepEqual(JSON.parse(out), [[true, 0, false], [false, 1, true], [false, 1, true]]);
+});
+
 test('the log, chat and history are only sent when they changed (most checks are tiny)', async () => {
   const s = await start();
   const first = (await s.get('/state')).json;

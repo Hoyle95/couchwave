@@ -36,6 +36,7 @@ async function pollOnce() {
   } catch { return; }
   if (seq < appliedSeq || asked < actionAt) return;
   appliedSeq = seq;
+  heardFromRoom(s, first ? Infinity : Date.now() - asked);
   if (s.queue) {
     for (const q of s.queue) if (q.retrying) q.retryAt = Date.now() + q.retryIn * 1000;
     queueList = s.queue; queueRev = s.queueRev;

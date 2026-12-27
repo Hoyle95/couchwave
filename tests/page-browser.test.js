@@ -300,7 +300,7 @@ describe('the page in a browser', { skip: missing || false, concurrency: AT_ONCE
   test('the picture keeps in step with the sound: a little out, it catches up without a jump; far out, it jumps, once at a time', async () => {
     const s = await start({ initial: { current: song(1, 'Song A', 'Alice', { duration: 60, file: '1.mp4', audio: '1.m4a' }) }, files: { '1.mp4': wav(60), '1.m4a': wav(60) } });
     const page = await open(s, 'Alice');
-    const inStep = `!v.seeking && Math.abs(v.currentTime - a.currentTime) < 0.06 && v.playbackRate === 1`;
+    const inStep = `!v.seeking && Math.abs(v.currentTime - a.currentTime) < 0.06 && v.playbackRate === a.playbackRate`;
     await page.waitFor(`a.currentTime > 1 && v.currentTime > 1 && ${inStep}`, 15000, 'both to play in step');
     for (const [out, jumps] of [[-0.3, 0], [0.3, 0], [-5, 1]]) {
       await page.eval(`new Promise(r => { v.addEventListener('seeked', () => { window.jumps = 0; r(); }, { once: true }); v.currentTime = a.currentTime + ${out}; })`);
@@ -310,6 +310,24 @@ describe('the page in a browser', { skip: missing || false, concurrency: AT_ONCE
       await page.eval('v.onseeking = null');
     }
     noErrors(page);
+  });
+
+  test('a page that has fallen behind everyone else, or got ahead, catches up gently: a little faster or slower, without a jump, and the picture goes with it', async () => {
+    const s = await start({ initial: { current: song(1, 'Song A', 'Alice', { duration: 300, file: '1.mp4', audio: '1.m4a' }) }, files: { '1.mp4': wav(300), '1.m4a': wav(300) } });
+    await s.login('Alice');
+    await Promise.all([-0.8, 0.8].map(async out => {
+      const page = await open(s, 'Alice');
+      const gap = 'roomClock.at + (performance.now() - roomClock.t) / 1000 - a.currentTime';
+      await page.waitFor(`!a.paused && a.currentTime > 1 && v.readyState > 2 && !a.seeking`, 15000, 'it to play');
+      await page.eval('poll()');
+      await page.waitFor('roomClock', 25000, 'the room\'s time');
+      await page.eval(`new Promise(r => { a.addEventListener('seeked', () => { window.jumps = 0; a.onseeking = () => jumps++; r(); }, { once: true }); const at = a.currentTime + ${gap} + ${out}; a.currentTime = v.currentTime = at; })`);
+      await page.waitFor(`a.playbackRate ${out < 0 ? '>' : '<'} 1`, 5000, 'it to change speed');
+      await page.waitFor(`a.playbackRate === 1 && Math.abs(${gap}) < 0.2`, 45000, 'it to be with the room again');
+      assert.equal(await page.eval('jumps'), 0, 'without a jump in the sound');
+      await page.waitFor('v.playbackRate === 1 && Math.abs(v.currentTime - a.currentTime) < 0.06', 10000, 'the picture to be with it');
+      noErrors(page);
+    }));
   });
 
   test('opening the page mid-song on a slow connection: the sound loads first, updates don\'t start it over, and the picture waits for it instead of jumping back', async () => {
@@ -334,7 +352,7 @@ describe('the page in a browser', { skip: missing || false, concurrency: AT_ONCE
       return moves;
     })()`);
     assert.equal(moved, 0, 'updates leave the sound alone while it loads');
-    assert.deepEqual([asked.includes('picture'), await page.visible('#vSpin')], [false, true], 'the sound comes first, with the loading circle showing');
+    assert.deepEqual([asked[0], await page.visible('#vSpin')], ['sound', true], 'the sound comes first, with the loading circle showing');
     holding = false;
     held.forEach(go);
     const inStep = `v.readyState > 2 && !v.seeking && !v.paused && Math.abs(v.currentTime - a.currentTime) < 0.06`;

@@ -98,14 +98,18 @@ test('the page never uses the browser\'s own pop-ups (alert, confirm, prompt): p
 });
 
 test('the page and its files are public; the page, style and scripts are always re-checked, compressed when the browser can take it, and "unchanged" (304) when it has them', async () => {
-  const zlib = require('zlib');
+  const zlib = require('zlib'), pageNow = (await s.get('/room', { cookie: '' })).json.page;
+  for (const [url, version, cache] of [['/js/app.js', pageNow, 'max-age=31536000, immutable'], ['/css/style.css', pageNow, 'max-age=31536000, immutable'], ['/js/app.js', 'older', 'no-cache']]) {
+    assert.equal((await s.get(`${url}?v=${version}`, { cookie: '' })).headers['cache-control'], cache, 'the page asks for its files by version, so a browser can keep them until they change');
+  }
   for (const [url, type, file] of [['/', /^text\/html/, 'index.html'], ['/css/style.css', /^text\/css/], ['/css/cinema.css', /^text\/css/], ['/css/modern.css', /^text\/css/], ...SCRIPTS.map(f => [`/js/${f}`, /^text\/javascript/]),
     ['/manifest.json', /^application\/manifest\+json/], ['/icons/icon-192.png', /^image\/png$/], ['/fonts/inter-latin.woff2', /^font\/woff2$/], ['/fonts/limelight.woff2', /^font\/woff2$/]]) {
     const r = await s.get(url, { cookie: '' });
     assert.equal(r.status, 200, url);
     assert.match(r.headers['content-type'], type, url);
     if (!/^text\//.test(r.headers['content-type'])) continue;
-    const plain = fs.readFileSync(path.join(ROOT, 'public', file || url.slice(1)));
+    let plain = fs.readFileSync(path.join(ROOT, 'public', file || url.slice(1)));
+    if (url === '/') plain = Buffer.from(plain.toString().replace(/(\/(?:css|js)\/[\w-]+\.(?:css|js))"/g, `$1?v=${pageNow}"`));
     assert.equal(r.headers['cache-control'], 'no-cache', url);
     assert.deepEqual([r.body.equals(plain), r.headers['content-encoding']], [true, undefined], url + ': as it is, when compression wasn\'t asked for');
     const br = await s.get(url, { cookie: '', headers: { 'Accept-Encoding': 'gzip, deflate, br' } });

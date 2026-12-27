@@ -12,7 +12,7 @@
 - **Add songs** by pasting a YouTube link (share links and Shorts too), or type a name and pick from up to 5 results.
   Not what you wanted? Change the search and try again right there.
   Playlists can go in whole (up to 100 songs) or as just the one song.
-- **People take turns**, so one big playlist doesn't hold everyone else up. The queue holds up to 500 songs.
+- **People take turns**, so one big playlist doesn't hold everyone else up. The queue holds up to 500 songs, 300 of them from one person.
 - **What's coming up**: each song's picture, length, channel and rough start time, and when the queue ends.
 - **What can't go in**: songs already queued or playing, livestreams and premieres, and links to someone's own lists
   (Watch Later, liked videos, history). A song played from your Watch Later goes in on its own.

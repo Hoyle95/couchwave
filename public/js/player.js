@@ -114,7 +114,7 @@ function pauseBoth() { markOurPause(); a.pause(); v.pause(); }
 // ---------- Keeping the picture with the sound: a slightly different speed when it's a little out; far out, it waits for the sound or jumps to it ----------
 const FAR_OUT = 0.5, OUT = 0.04, IN_STEP = 0.015, LONGEST_WAIT = 10;
 let waiting = false, seekingSince = 0, seekTook = 0, jumps = 0, nextJump = 0;
-const setSpeed = speed => { if (v.playbackRate !== speed) v.playbackRate = speed; };
+const setSpeed = pace => { const speed = pace * a.playbackRate; if (v.playbackRate !== speed) v.playbackRate = speed; };
 const loaded = t => { for (let i = 0; i < v.buffered.length; i++) if (v.buffered.start(i) <= t && v.buffered.end(i) > t + 0.5) return true; return false; };
 function waitForSound(on) {
   if (waiting === on) return;
@@ -138,13 +138,29 @@ function syncVideo() {
   if (waiting) { if (!v.paused) v.pause(); return; }
   if (out <= FAR_OUT) {
     jumps = 0;
-    const catchingUp = v.playbackRate !== 1 && out > IN_STEP && behind > 0 === v.playbackRate > 1;
+    const pace = v.playbackRate / a.playbackRate, catchingUp = Math.abs(pace - 1) > 0.01 && out > IN_STEP && behind > 0 === pace > 1;
     return setSpeed(out > OUT || catchingUp ? 1 + Math.sign(behind) * (out > 0.2 ? 0.1 : 0.05) : 1);
   }
   if (behind < 0 && behind >= -LONGEST_WAIT && (soundLoading || !loaded(now))) return waitForSound(true);
   if (soundLoading) return;
   if (loaded(now)) jumpTo(now);
   else if (Date.now() >= nextJump) jumpTo(now + seekTook);
+}
+
+// ---------- Keeping the sound with everyone else's: a little faster or slower until it's back with the room ----------
+const BEHIND_ROOM = 0.6, WITH_ROOM = 0.1;
+let roomClock = null;
+function heardFromRoom(s, took) {
+  if (took > 600 || !s.current || s.paused) { if (!s.current || s.paused) roomClock = null; return; }
+  roomClock = { id: s.current.id, at: s.elapsed + took / 2000, t: performance.now() };
+}
+function syncSound() {
+  let pace = 1;
+  if (roomClock && roomClock.id === playingId && !seeking && !a.seeking && a.readyState > 2) {
+    const gap = roomClock.at + (performance.now() - roomClock.t) / 1000 - a.currentTime, out = Math.abs(gap);
+    if (out < 3.5 && (out > BEHIND_ROOM || (a.playbackRate !== 1 && out > WITH_ROOM && gap > 0 === a.playbackRate > 1))) pace = gap > 0 ? 1.04 : 0.96;
+  }
+  if (a.playbackRate !== pace) a.playbackRate = pace;
 }
 
 function tryPlay() {
@@ -266,11 +282,13 @@ seek.onchange = () => {
   const id = seekFor ?? playingId;
   seeking = false; seekFor = null;
   if (id !== playingId) return;
+  roomClock = null;
   a.currentTime = v.currentTime = +seek.value;
   post('/seek', { t: +seek.value, id });
 };
 const clock = () => (a.paused && !v.paused ? v : a);
 function onTime() {
+  syncSound();
   if (a.paused) { setSpeed(1); waitForSound(false); } else if (!document.hidden) syncVideo();
   if (!seeking) { const t = clock().currentTime; seek.value = t; showTime(t); paint(seek); }
 }
