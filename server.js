@@ -1,5 +1,5 @@
 // ---------- Couchwave ----------
-const VERSION = '0.7.0-beta';
+const VERSION = '0.8.0-beta';
 
 // ---------- Windows notes when a file was last read, which node --watch takes for a change: read them all before they're watched ----------
 if (process.platform === 'win32' && process.env.WATCH_REPORT_DEPENDENCIES) {

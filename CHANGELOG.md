@@ -4,6 +4,16 @@ Changes to Couchwave, newest first. "Unreleased" is what's been added since the 
 
 ## Unreleased
 
+Nothing yet.
+
+## v0.8.0 beta (2026-12-27)
+
+Songs load much faster and change almost without a pause, and the picture and sound stay in step. Also: one person can't
+get in everyone's way any more, and you can choose how long the DJ's songs can be.
+**Download `couchwave-v0.8.0-beta.zip`** from the release (not "Source code").
+**Updating?** Double-click `update.cmd` on Windows, or run `node server.js --update` (in Docker, pull the new
+image): settings, data and logins are kept.
+
 ### Added
 
 - **Choose how long the DJ's songs can be**, with `djMaxMinutes` in `config.json`. It's 10 minutes unless you change it.
