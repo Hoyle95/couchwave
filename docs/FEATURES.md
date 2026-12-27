@@ -27,7 +27,7 @@
 
 **Watching**
 
-- **In sync** on every screen, with the picture kept in step with the sound. If you join mid-song, the sound loads first. Anyone can pause for everyone, with the button or by clicking the video (double-click
+- **In sync** on every screen, with the picture kept in step with the sound. If you join mid-song, the sound loads first. The next song's start is loaded early, so songs change without a wait. Anyone can pause for everyone, with the button or by clicking the video (double-click
   for full screen). The pause button on your lock screen or headphones pauses just you; "next" there votes to skip.
 - **Moving through a song**: only you can move through your song while you're online, so nobody can skip it by jumping
   to the end. Once you've gone, anyone can. The DJ's songs can only be moved by someone who's alone.
@@ -140,6 +140,7 @@ The DJ:
 | `public/js/profile.js` | Joining, logging out, your colour and emoji, and the theme. |
 | `public/js/player.js` | Playing in sync, the controls, skip votes, full screen, reactions and the lock screen. |
 | `public/js/chat.js`, `public/js/lists.js` | Chat, emoji, GIFs and sounds; adding songs, the search pop-up, the queue, Activity and history. |
+| `public/js/early.js` | Asks what's playing while the rest of the page loads. |
 | `public/js/app.js` | Updates from the server, the buttons, and starting it all (it loads last). |
 | `Dockerfile`, `docker-entrypoint.sh` | The Docker image, running as the `node` user with its settings in `data/`. |
 | `tests/` | The tests, with stand-ins for yt-dlp, ffmpeg and ffprobe in `tests/fakes/` and a headless browser in `tests/browser.js`. |

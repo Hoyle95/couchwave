@@ -10,7 +10,7 @@ before(async () => { s = await start(); });
 const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 const html = read('public/index.html');
 const SCRIPTS = [...html.matchAll(/<script src="\/js\/([\w-]+\.js)"><\/script>/g)].map(m => m[1]);
-const pageCode = () => SCRIPTS.filter(f => f !== 'theme.js').map(f => read(`public/js/${f}`)).join('\n');
+const pageCode = () => SCRIPTS.filter(f => !['early.js', 'theme.js'].includes(f)).map(f => read(`public/js/${f}`)).join('\n');
 
 test('this computer\'s home-network addresses, for the join screen: only for a visit from this computer itself, at a localhost address', async () => {
   const local = (await s.get('/room', { cookie: '' })).json;
@@ -40,7 +40,7 @@ test('the page has no scripts of its own (so the security policy can block every
   assert.match(html, /<link rel="stylesheet" href="\/css\/style\.css">/, 'loads css/style.css');
   assert.ok(html.indexOf('/css/style.css') < html.indexOf('/css/cinema.css') && html.indexOf('/css/cinema.css') < html.indexOf('/css/modern.css') && html.indexOf('/css/modern.css') < html.indexOf('/js/theme.js'), 'then the other themes on top of it, before the script that turns off all but the one picked');
   assert.deepEqual([...SCRIPTS].sort(), fs.readdirSync(path.join(ROOT, 'public', 'js')).sort(), 'every file in public/js, and nothing else');
-  assert.deepEqual([SCRIPTS[0], SCRIPTS.at(-1)], ['theme.js', 'app.js'], 'the theme first (before the page draws), app.js (which starts everything) last');
+  assert.deepEqual([SCRIPTS[0], SCRIPTS.at(-1)], ['early.js', 'app.js'], 'asking what\'s playing first, app.js (which starts everything) last');
   const app = read('public/js/app.js');
   for (const [, action] of html.matchAll(/data-(?:click|submit|dblclick|enter)="(\w+)"/g)) {
     assert.match(app, new RegExp(`const ACTIONS = \\{[\\s\\S]*\\b${action}\\b[\\s\\S]*?\\};`), `${action} is wired up in app.js`);

@@ -369,6 +369,30 @@ describe('the page in a browser', { skip: missing || false, concurrency: AT_ONCE
     noErrors(page);
   });
 
+  test('the start of the next song is loaded once, shortly before this one ends; with audio only, just its sound', async () => {
+    const s = await start({ initial: { current: song(1, 'Song A', 'Alice', { duration: 60, file: '1.mp4', audio: '1.m4a' }), queue: [song(2, 'Song B', 'Alice', { duration: 60, file: '2.mp4', audio: '2.m4a' })] },
+      files: { '1.mp4': wav(60), '1.m4a': wav(60), '2.mp4': wav(60), '2.m4a': wav(60) } });
+    for (const audioOnly of [false, true]) {
+      const page = await open(s), asked = [];
+      browser.listeners.add(m => {
+        const kind = m.sessionId === page.sessionId && m.method === 'Network.requestWillBeSent' && /\/(audio|video)\/2$/.exec(m.params.request.url);
+        if (kind) asked.push(kind[1]);
+      });
+      if (audioOnly) await page.eval(`localStorage.setItem('audioOnly', '1')`);
+      await page.loginAs(s, 'Alice');
+      await page.waitFor('!a.paused && a.readyState === 4 && a.currentTime > 0 && upNext', 10000, 'it to play');
+      await page.eval('loadNextStart(), true');
+      assert.deepEqual(asked, [], 'not while there\'s plenty of this one left');
+      const wanted = audioOnly ? ['audio'] : ['audio', 'video'];
+      await page.eval(`Object.defineProperty(a, 'duration', { configurable: true, get: () => a.currentTime + 10 }), true`);
+      await waitFor(() => asked.length === wanted.length, 5000, 'the next song\'s start');
+      await page.eval('new Promise(r => setTimeout(r, 800))');
+      assert.deepEqual(asked, wanted, 'once each, the sound first');
+      noErrors(page);
+      await page.close();
+    }
+  });
+
   test('the queue is only drawn again when something in it changes', async () => {
     const s = await start({ initial: { paused: true, current: song(1, 'Song A', 'Bob'), queue: [song(2, 'Song B', 'Bob'), song(3, 'Song C', 'Bob')] } });
     const page = await open(s, 'Alice');

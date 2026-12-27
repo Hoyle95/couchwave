@@ -23,7 +23,12 @@ async function pollOnce() {
   lastPoll = Date.now();
   const seq = ++pollSeq, asked = Date.now();
   let s;
-  try {
+  const first = early.state && await early.state;
+  early.state = null;
+  if (first) {
+    s = first.s;
+    if (s.current && !s.paused) s.elapsed += (Date.now() - first.t) / 1000;
+  } else try {
     const r = await fetch(`/state?log=${logRev}&chat=${chatRev}&history=${historyRev}&queue=${queueRev}&looks=${looksRev}`, { signal: AbortSignal.timeout(15000) });
     if (r.status === 401) return location.reload();
     if (!r.ok) return;
@@ -245,7 +250,7 @@ $('url').addEventListener('animationend', e => e.target.classList.remove('hello'
 
 // ---------- Starting: logged in already, or the join screen ----------
 (async () => {
-  const room = await fetch('/room').then(r => r.json()).catch(() => ({}));
+  const room = await early.room;
   pageNow = room.page || null;
   if (room.joined) return enter();
   if (room.public) { $('roomGroup').style.display = 'none'; $('pw').required = false; }

@@ -12,6 +12,8 @@ Changes to Couchwave, newest first. "Unreleased" is what's been added since the 
 ### Changed
 
 - **The DJ now sticks to songs up to 10 minutes long**, instead of 20. To go back, add `"djMaxMinutes": 20` to `config.json`.
+- **Songs load much faster**, above all long ones: refreshing or joining in the middle takes a second or two instead of several.
+- **Songs change almost without a pause**: the start of the next one is loaded shortly before.
 - **Less to send to everyone watching**: videos no longer carry a second copy of the sound, which pages play on its own.
   This is for songs downloaded from now on.
 - **Smoother on phones with a long queue**: the page only redraws the queue when something in it changes.

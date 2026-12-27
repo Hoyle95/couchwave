@@ -82,7 +82,7 @@ function loadVideoAfterSound(id) {
   videoLater = load;
   setTimeout(load, 5000);
 }
-a.addEventListener('canplay', () => videoLater?.());
+a.addEventListener('loadedmetadata', () => videoLater?.());
 let vBuffering = false;
 function drawSpin() {
   const pictureLoading = !!videoLater || !!v.getAttribute('src') && !v.error && (v.readyState < (serverPaused ? 2 : 3) || v.seeking || vBuffering || waiting);
@@ -203,6 +203,17 @@ function clearPlayer() {
   markOurPause();
   for (const m of [v, a]) { m.removeAttribute('src'); m.load(); }
 }
+// ---------- Loading the start of the next song, just before this one ends ----------
+const NEXT_EARLY = 25;
+let nextLoaded = null;
+function loadNextStart() {
+  if (!upNext || upNext.id === nextLoaded || upNext.id === playingId || a.paused || a.readyState < 4 || !(a.duration - a.currentTime < NEXT_EARLY)) return;
+  nextLoaded = upNext.id;
+  const length = upNext.duration || 0;
+  const get = (kind, bytes) => fetch(`/${kind}/${upNext.id}`, { headers: { Range: `bytes=0-${Math.round(bytes) - 1}` } }).then(r => r.arrayBuffer()).catch(() => {});
+  const picture = !audioOnly && !document.hidden;
+  get('audio', 300e3 + length * 180).then(() => { if (picture) get('video', 1.2e6 + length * 250); });
+}
 a.onended = () => {
   endedId = playingId;
   if (upNext && upNext.id !== playingId) startTrack(upNext, 0, true);
@@ -263,7 +274,7 @@ function onTime() {
   if (a.paused) { setSpeed(1); waitForSound(false); } else if (!document.hidden) syncVideo();
   if (!seeking) { const t = clock().currentTime; seek.value = t; showTime(t); paint(seek); }
 }
-a.ontimeupdate = () => { onTime(); pollIfDue(); };
+a.ontimeupdate = () => { onTime(); loadNextStart(); pollIfDue(); };
 v.ontimeupdate = onTime;
 
 let pausedBy = '';

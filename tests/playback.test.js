@@ -193,6 +193,38 @@ test('pacing: songs start at full speed, then go at a steady pace, with no rush 
   assert.ok(after < 28 * MB, `after a stall: ${(after / MB).toFixed(1)} MB in 3 s, not the remaining 39 MB at once (what the computer had already buffered, plus a few seconds' worth)`);
 });
 
+test('loading a song quickly: its whole index comes at full speed, however long the song, and a browser can keep what it has loaded until the file changes', async () => {
+  const MB = 1024 * 1024, box = (name, size) => { const b = Buffer.alloc(size, 1); b.writeUInt32BE(size, 0); b.write(name, 4, 'latin1'); return b; };
+  const file = Buffer.concat([box('ftyp', 32), box('moov', 3 * MB), box('mdat', MB)]);
+  const s = await start({ initial: { paused: true, current: song(1, 'Long song', 'Alice', { duration: 7200, file: 'long.mp4', audio: 'long.m4a' }) }, files: { 'long.mp4': file, 'long.m4a': file } });
+  let best = Infinity;
+  for (let i = 0; i < 3 && best > 1; i++) {
+    const t = Date.now();
+    assert.equal((await s.get('/audio/1', { headers: { Range: `bytes=0-${3 * MB - 1}` } })).body.length, 3 * MB);
+    best = Math.min(best, (Date.now() - t) / 1000);
+  }
+  assert.ok(best < 1, `the index took ${best}s (fastest of 3)`);
+  const first = await s.get('/audio/1', { headers: { Range: 'bytes=0-99' } }), etag = first.headers.etag;
+  assert.equal(first.headers['cache-control'], 'private, no-cache', 'only in that person\'s browser, and checked each time');
+  assert.equal((await s.get('/audio/1', { headers: { Range: 'bytes=0-99', 'If-None-Match': etag } })).status, 304, 'still the same');
+  assert.equal((await s.get('/audio/1', { headers: { Range: 'bytes=100-199', 'If-Range': etag } })).status, 206, 'the next part of the same file');
+  fs.appendFileSync(path.join(s.dir, 'data', 'downloads', 'long.m4a'), 'changed');
+  assert.equal((await s.get('/audio/1', { headers: { Range: 'bytes=0-99', 'If-None-Match': etag } })).status, 206, 'a changed file is sent again');
+  assert.equal((await s.get('/audio/1', { headers: { Range: 'bytes=100-199', 'If-Range': etag } })).status, 200, 'and never mixed with the old one');
+  const video = Buffer.concat([box('ftyp', 32), box('moov', 3 * MB), box('mdat', 40 * MB)]);
+  const within = async startedAt => {
+    const from = await start({ initial: { current: song(1, 'Video', 'Alice', { duration: 100, file: 'video.mp4' }), startedAt }, files: { 'video.mp4': video } });
+    const cookie = await from.cookie('Alice');
+    return new Promise((resolve, reject) => {
+      let n = 0;
+      const r = http.get({ port: from.port, path: '/video/1', headers: { Cookie: cookie, Range: 'bytes=0-' } }, res => { res.on('data', c => { n += c.length; }).on('error', () => {}); setTimeout(() => { resolve(n / MB); r.destroy(); }, 1000); });
+      r.on('error', reject);
+    });
+  };
+  const [middle, beginning] = [await within(Date.now() - 50000), await within(Date.now())];
+  assert.ok(middle >= 3 && middle < 8 && beginning > 9, `joining in the middle gets the index and little of the start, which is skipped: ${middle.toFixed(1)} MB, and ${beginning.toFixed(1)} MB at the beginning`);
+});
+
 test('even volume: songs from before are measured 2 at a time when it starts, not all at once', async () => {
   const s = await start({ initial: { current: song(1, 'Playing', 'Alice', { duration: 10000 }), queue: Array.from({ length: 7 }, (_, i) => song(i + 2, 'Saved ' + i)) } });
   const measured = () => JSON.parse(fs.readFileSync(s.statePath, 'utf8')).queue.filter(q => q.gain).length;
