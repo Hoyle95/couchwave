@@ -15,6 +15,7 @@ Changes to Couchwave, newest first. "Unreleased" is what's been added since the 
 - **Less to send to everyone watching**: videos no longer carry a second copy of the sound, which pages play on its own.
   This is for songs downloaded from now on.
 - **Smoother on phones with a long queue**: the page only redraws the queue when something in it changes.
+- **The audio-only button is now a pair of headphones**, lit up while it's on.
 - Pages fetch less while a song waits to try again: the queue is no longer sent each time just for its countdown.
 - The download is much smaller, at under 1 MB instead of 2.4 MB, so updating is quicker.
 

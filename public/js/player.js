@@ -98,7 +98,6 @@ function drawAudioOnly() {
   $('player').classList.toggle('audioMode', audioOnly);
   const b = $('audioBtn');
   b.classList.toggle('on', audioOnly);
-  b.innerHTML = icon(audioOnly ? 'video-off' : 'video');
   b.setAttribute('aria-pressed', audioOnly);
   b.title = audioOnly ? 'Audio only is on: click to show the video again (just you)' : 'Audio only: turn the video off for you (saves data)';
 }

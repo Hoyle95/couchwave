@@ -23,8 +23,7 @@
   <symbol id="i-music" viewBox="0 0 24 24"><circle cx="7" cy="17.5" r="3"/><circle cx="17" cy="15.5" r="3"/><rect x="8" y="5" width="2" height="12.5"/><rect x="18" y="3" width="2" height="12.5"/><path d="M8 4.5L20 2v3L8 7.500z"/></symbol>
   <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></symbol>
   <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1.2"/><rect x="14" y="5" width="4" height="14" rx="1.2"/></symbol>
-  <symbol id="i-video" viewBox="0 0 24 24"><path d="M4.5 6h9A2.5 2.5 0 0 1 16 8.5v1.3l3.9-2.5A1.4 1.4 0 0 1 22 8.5v7a1.4 1.4 0 0 1-2.1 1.2L16 14.2v1.3a2.5 2.5 0 0 1-2.5 2.5h-9A2.5 2.5 0 0 1 2 15.5v-7A2.5 2.5 0 0 1 4.5 6z"/></symbol>
-  <symbol id="i-video-off" viewBox="0 0 24 24"><mask id="m-video-off"><rect width="24" height="24" fill="#fff"/><path d="M3.5 3.5 20.5 20.5" stroke="#000" stroke-width="5" stroke-linecap="round"/></mask><path mask="url(#m-video-off)" d="M4.5 6h9A2.5 2.5 0 0 1 16 8.5v1.3l3.9-2.5A1.4 1.4 0 0 1 22 8.5v7a1.4 1.4 0 0 1-2.1 1.2L16 14.2v1.3a2.5 2.5 0 0 1-2.5 2.5h-9A2.5 2.5 0 0 1 2 15.5v-7A2.5 2.5 0 0 1 4.5 6z"/><path d="M3.5 3.5 20.5 20.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-headphones" viewBox="0 0 24 24"><path d="M4 16v-3.5a8 8 0 0 1 16 0V16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><rect x="2.5" y="13" width="6" height="8" rx="2.2"/><rect x="15.5" y="13" width="6" height="8" rx="2.2"/></symbol>
   <symbol id="i-eye" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 5C6.6 5 2.8 9.1 1.5 11.4a1.2 1.2 0 0 0 0 1.2C2.8 14.9 6.6 19 12 19s9.2-4.1 10.5-6.4a1.2 1.2 0 0 0 0-1.2C21.2 9.1 17.4 5 12 5zm0 3a4 4 0 1 1 0 8 4 4 0 0 1 0-8z"/><circle cx="12" cy="12" r="2"/></symbol>
   <symbol id="i-eye-off" viewBox="0 0 24 24"><mask id="m-eye-off"><rect width="24" height="24" fill="#fff"/><path d="M3.5 3.5 20.5 20.5" stroke="#000" stroke-width="5" stroke-linecap="round"/></mask><g mask="url(#m-eye-off)"><path fill-rule="evenodd" d="M12 5C6.6 5 2.8 9.1 1.5 11.4a1.2 1.2 0 0 0 0 1.2C2.8 14.9 6.6 19 12 19s9.2-4.1 10.5-6.4a1.2 1.2 0 0 0 0-1.2C21.2 9.1 17.4 5 12 5zm0 3a4 4 0 1 1 0 8 4 4 0 0 1 0-8z"/><circle cx="12" cy="12" r="2"/></g><path d="M3.5 3.5 20.5 20.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
   <symbol id="i-chat" viewBox="0 0 24 24"><path d="M5 4h14a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-7.6l-4.8 3.6A1 1 0 0 1 5 20.8V18a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3z"/></symbol>
@@ -193,7 +192,7 @@
           <video id="v" playsinline muted></video>
           <audio id="a" preload="auto"></audio>
           <div id="vSpin" hidden></div>
-          <div id="audioCard" data-dblclick="toggleFs"><div><svg><use href="#i-logo"/></svg><b>Audio only</b><span>The video is off for you. Tap the video button to bring it back.</span></div></div>
+          <div id="audioCard" data-dblclick="toggleFs"><div><svg><use href="#i-headphones"/></svg><b>Audio only</b><span>The video is off for you. Tap the headphones to bring it back.</span></div></div>
           <div id="idle"><div><svg><use href="#i-logo"/></svg><div>Nothing playing — paste a YouTube link or type a song name above to get started</div></div></div>
           <div id="pausedCard" hidden><div><svg><use href="#i-pause"/></svg><span id="pausedBy">Paused</span></div></div>
           <button id="unmute" hidden data-click="unmute"><svg><use href="#i-mute"/></svg> Tap to unmute</button>
@@ -221,7 +220,7 @@
             <button id="muteBtn" class="iconbtn" data-click="toggleMute" title="Mute / unmute (just you)"><svg><use href="#i-vol"/></svg></button>
             <input id="vol" type="range" min="0" max="1" step="0.01">
           </div>
-          <button id="audioBtn" class="iconbtn" data-click="toggleAudioOnly" aria-pressed="false" aria-label="Audio only"><svg><use href="#i-video"/></svg></button>
+          <button id="audioBtn" class="iconbtn" data-click="toggleAudioOnly" aria-pressed="false" aria-label="Audio only"><svg><use href="#i-headphones"/></svg></button>
           <button id="chatBtn" class="iconbtn fsOnly" data-click="toggleChat" aria-pressed="true" title="Hide chat" aria-label="Hide chat"><svg><use href="#i-chat"/></svg></button>
           <button id="fsBtn" class="iconbtn" data-click="toggleFs" title="Full screen (double-click the video too)" aria-label="Full screen"></button>
         </div>

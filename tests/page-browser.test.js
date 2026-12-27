@@ -357,6 +357,18 @@ describe('the page in a browser', { skip: missing || false, concurrency: AT_ONCE
     noErrors(page);
   });
 
+  test('audio only: the headphones light up and turn the picture off just for you, and again brings it back', async () => {
+    const s = await start({ initial: { current: song(1, 'Song A', 'Alice', { duration: 60, file: '1.mp4', audio: '1.m4a' }) }, files: { '1.mp4': wav(60), '1.m4a': wav(60) } });
+    const page = await open(s, 'Alice');
+    const now = () => page.eval(`[$('audioBtn').getAttribute('aria-pressed'), $('audioBtn').querySelector('use').getAttribute('href'), v.hasAttribute('src'), a.paused]`);
+    await page.waitFor('a.currentTime > 0 && v.currentTime > 0', 10000, 'both to play');
+    await page.click('#audioBtn');
+    assert.deepEqual([await now(), await page.visible('#audioCard')], [['true', '#i-headphones', false, false], true]);
+    await page.click('#audioBtn');
+    assert.deepEqual([await now(), await page.visible('#audioCard')], [['false', '#i-headphones', true, false], false]);
+    noErrors(page);
+  });
+
   test('the queue is only drawn again when something in it changes', async () => {
     const s = await start({ initial: { paused: true, current: song(1, 'Song A', 'Bob'), queue: [song(2, 'Song B', 'Bob'), song(3, 'Song C', 'Bob')] } });
     const page = await open(s, 'Alice');
