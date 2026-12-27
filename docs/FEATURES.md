@@ -10,6 +10,7 @@
 **The queue**
 
 - **Add songs** by pasting a YouTube link (share links and Shorts too), or type a name and pick from up to 5 results.
+  Not what you wanted? Change the search and try again right there.
   Playlists can go in whole (up to 100 songs) or as just the one song.
 - **People take turns**, so one big playlist doesn't hold everyone else up. The queue holds up to 500 songs.
 - **What's coming up**: each song's picture, length, channel and rough start time, and when the queue ends.
@@ -26,7 +27,7 @@
 
 **Watching**
 
-- **In sync** on every screen. Anyone can pause for everyone, with the button or by clicking the video (double-click
+- **In sync** on every screen, with the picture kept in step with the sound. If you join mid-song, the sound loads first. Anyone can pause for everyone, with the button or by clicking the video (double-click
   for full screen). The pause button on your lock screen or headphones pauses just you; "next" there votes to skip.
 - **Moving through a song**: only you can move through your song while you're online, so nobody can skip it by jumping
   to the end. Once you've gone, anyone can. The DJ's songs can only be moved by someone who's alone.
@@ -53,7 +54,7 @@
 
 - **Runs on your own computer** with just Node.js, yt-dlp and ffmpeg: no database, no npm packages, no account anywhere.
 - **Easy to share**: the first start shows the address, the one for friends at home, and the room password.
-- **Gentle on your connection**: videos are sent at a steady pace, only songs near the top of the queue download ahead,
+- **Gentle on your connection**: videos are sent at a steady pace, the sound only once, only songs near the top of the queue download ahead,
   and a phone in your pocket gets just the sound. You [choose the limits](INSTALL.md#settings).
 - **Keeps itself going**: updates yt-dlp, retries stuck downloads, re-downloads missing files, pauses downloads when
   the disk is nearly full, keeps a damaged save file aside instead of stopping, trims its log, and
@@ -103,7 +104,7 @@ The DJ:
 
 - **Is off until someone turns it on**, and remembers across restarts.
 - **Picks** from YouTube's Mix of songs people asked for, once they've played. It prefers other artists, only picks
-  songs between 1 and 20 minutes long, and skips repeats and anything it added in the last hour.
+  songs between 1 and 10 minutes long (a [setting](INSTALL.md#settings)), and skips repeats and anything it added in the last hour.
 - **Learns from 👍** on its songs in the history: it only builds on its own picks if someone likes them. Likes are
   private.
 - **Goes easy on YouTube**: at most one Mix every 10 seconds and 60 an hour, and none while YouTube is
@@ -147,7 +148,7 @@ How the code fits together, and the rules for changing it, are in [CLAUDE.md](..
 
 **Tests**: run `node --test` (on a PC with 6 or more CPU threads, `node --test --test-concurrency=4`, or tests may
 time out). They use throwaway copies of Couchwave and stand-ins for the tools, so they need no internet and never touch
-your real one. The page is tested in a headless Chrome or Edge (found by itself, or set `COUCHWAVE_BROWSER`); without
+your real one. The page is tested in a headless Chrome, Edge or Brave (found by itself, or set `COUCHWAVE_BROWSER`); without
 one, those tests are skipped. Every push runs the tests on Linux and Windows; changes to the installers or the Docker
 files also try those (`.github/workflows/`).
 

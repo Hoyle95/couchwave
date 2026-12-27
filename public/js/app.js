@@ -31,7 +31,10 @@ async function pollOnce() {
   } catch { return; }
   if (seq < appliedSeq || asked < actionAt) return;
   appliedSeq = seq;
-  if (s.queue) { queueList = s.queue; queueRev = s.queueRev; } else s.queue = queueList;
+  if (s.queue) {
+    for (const q of s.queue) if (q.retrying) q.retryAt = Date.now() + q.retryIn * 1000;
+    queueList = s.queue; queueRev = s.queueRev;
+  } else s.queue = queueList;
   if (s.colors) { looks = { colors: s.colors, faces: s.faces }; looksRev = s.looksRev; }
 
   updatePage(s);
@@ -71,7 +74,9 @@ async function pollOnce() {
   $('queueTotal').innerHTML = !times.total ? ''
     : `<span id="queueLength" title="How long the queue is${times.unknown ? ' (some songs\' lengths aren\'t known yet)' : ''}">${icon('hourglass')}${fmt(times.total)}${times.unknown ? '+' : ''}</span>`
     + (times.ends ? `<span id="queueEnds" title="When the queue should end, if nothing is skipped">${icon('clock')}~${hhmm(times.ends)}</span>` : '');
-  const queueRows = s.queue.map((q, i) => `
+  const retriesLater = q => q.retryAt - Date.now() >= 60000;
+  const queueKey = JSON.stringify([queueRev, colorsKey, myName, s.users.length, s.skip.need, times.starts.map(t => t && Math.floor(t / 60000)), s.queue.filter(retriesLater).length]);
+  const queueRow = (q, i) => `
     <li data-id="${q.id}">
       <span class="num">${i + 1}</span>
       <button class="ghost copy" data-url="${esc(q.url)}" title="Copy the YouTube link" aria-label="Copy the YouTube link">${icon('copy')}</button>
@@ -82,13 +87,16 @@ async function pollOnce() {
       </span>
       <span class="by">${avatar(q.by)} ${esc(q.by)}</span>
       ${q.held ? '<span class="badge failed" title="Downloads are paused: the computer running Couchwave is nearly out of disk space">Disk full</span>'
-        : q.status === 'failed' && q.retrying && q.retryIn >= 60 ? `<span class="badge waiting" title="YouTube asked Couchwave to slow down, so it tries again at ${hhmm(Date.now() + q.retryIn * 1000)}">Retry at ${hhmm(Date.now() + q.retryIn * 1000)}</span>`
+        : q.status === 'failed' && q.retrying && retriesLater(q) ? `<span class="badge waiting" title="YouTube asked Couchwave to slow down, so it tries again at ${hhmm(q.retryAt)}">Retry at ${hhmm(q.retryAt)}</span>`
         : q.status === 'failed' && q.retrying ? '<span class="badge downloading" title="Trying again in a moment">Retrying</span>'
         : `<span class="badge ${esc(q.status)}">${QUEUE_BADGE[q.status] || esc(q.status)}</span>`}
       ${q.status === 'failed' && !q.retrying ? `<button class="ghost retry" title="Try downloading again" aria-label="Try downloading again">${icon('retry')}</button>` : ''}
       ${delButton(q, s)}
-    </li>`);
-  drawList($('queue'), queueRows.length ? queueRows : ['<li class="empty">Queue is empty — add something!</li>']);
+    </li>`;
+  if (queueKey !== lastQueueKey || !drawnLists.has($('queue'))) {
+    drawList($('queue'), s.queue.length ? s.queue.map(queueRow) : ['<li class="empty">Queue is empty — add something!</li>']);
+    lastQueueKey = queueKey;
+  }
 
   if (s.log) {
     const key = l => `${l.t}|${l.by}|${l.text}`, fresh = logKeys ? s.log.filter(l => !logKeys.has(key(l)) && l.by !== myName) : [];
@@ -169,11 +177,12 @@ async function pollOnce() {
     v.currentTime = a.currentTime;
     if (!a.paused) playVideo();
   }
-  if (!seeking && Math.abs(clock().currentTime - s.elapsed) > (s.paused ? 0.5 : 3)) a.currentTime = v.currentTime = s.elapsed;
+  const soundLoading = !a.paused && (a.seeking || a.readyState < 3) && Date.now() - movedAt < 15000;
+  if (!seeking && !soundLoading && Math.abs(clock().currentTime - s.elapsed) > (s.paused ? 0.5 : 3)) { movedAt = Date.now(); a.currentTime = v.currentTime = s.elapsed; }
   if (s.paused) { if (!a.paused || !v.paused) pauseBoth(); return; }
   if (heldLocally) return;
   if (a.paused && !a.ended && $('unmute').hidden) tryPlay();
-  else if (!audioOnly && v.paused && !v.ended) playVideo();
+  else if (!audioOnly && v.paused && !v.ended && !waiting) playVideo();
 }
 
 // ---------- Live updates: only the two newest tabs keep a connection open, as a browser allows six to one address ----------
@@ -204,8 +213,8 @@ function listen() {
 }
 const live = () => events && events.readyState === EventSource.OPEN;
 function pollIfDue() {
-  const waiting = document.hidden && (silent || endedId !== null);
-  if (Date.now() - lastPoll > (live() && !waiting ? 10000 : 2000)) poll();
+  const songDue = document.hidden && (silent || endedId !== null);
+  if (Date.now() - lastPoll > (live() && !songDue ? 10000 : 2000)) poll();
 }
 setInterval(() => { if (!live() || Date.now() - lastPoll > 10000) poll(); }, 2000);
 

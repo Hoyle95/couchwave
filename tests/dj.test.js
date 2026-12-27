@@ -46,7 +46,7 @@ describe('the DJ', { concurrency: AT_ONCE }, () => {
     assert.equal((await s.state()).dj, true, 'on, after a restart');
   });
 
-  test('keeps up to 10 songs queued, only from what people asked for (never its own picks), all between 1 and 20 minutes long', async () => {
+  test('keeps up to 10 songs queued, only from what people asked for (never its own picks), all between 1 and 10 minutes long, or up to djMaxMinutes in config.json', async () => {
     const now = Date.now(), asked = ['hist_000001', 'hist_000002', 'hist_000003', 'hist_000004'];
     const s = await start({
       here: {}, current: song(1, 'Song play_000001', 'Alice', { duration: 10000, url: yt('play_000001') }),
@@ -57,13 +57,20 @@ describe('the DJ', { concurrency: AT_ONCE }, () => {
     await waitFor(() => djCount(10)(s), 20000, '10 DJ songs');
     const mine = await djSongs(s);
     assert.equal(new Set(mine.map(vid)).size, 10, 'no repeats');
-    assert.ok(!mine.some(q => /Full Album|Too Short|Too Long/.test(q.title)), 'not 25 minutes, 30 seconds, or an album');
     const picks = (await s.log()).filter(l => l.startsWith('DJ: added'));
     assert.equal(picks.length, 10);
-    assert.ok(picks.some(l => /Fourth Band - Long Song/.test(l)), 'a 15-minute song is fine:\n' + picks.join('\n'));
+    assert.ok(!picks.some(l => /Full Album|Too Short|Too Long|Long Song/.test(l)), 'not 15 or 25 minutes, 30 seconds, or an album:\n' + picks.join('\n'));
     assert.ok(picks.every(l => /\(like "Song (play|hist)_00000\d", from (Alice|Bob)\)$/.test(l)), 'every pick is like a song a person asked for:\n' + picks.join('\n'));
     await sleep(CHECKS);
     assert.equal((await djSongs(s)).length, 10, 'and no more');
+    await Promise.all([[{ djMaxMinutes: 20 }, /Long Song/, /Full Album|Too Long/], [{ djMaxMinutes: 180 }, /Full Album|Too Long/, /Too Short/], [{ djMaxMinutes: 180, maxVideoHours: 0.3 }, /Long Song/, /Full Album|Too Long/]].map(async ([config, right, wrong]) => {
+      const t = await servers({ config, initial: { here: {}, current: song(1, 'Song play_000001', 'Alice', { duration: 1000, url: yt('play_000001') }),
+        history: asked.map((id, i) => ({ url: yt(id), title: `Song ${id}`, by: 'Alice', t: now - i * 60000, duration: 200 })) } });
+      await say(t, 'Bob', '!dj on');
+      await waitFor(() => djCount(10)(t), 20000, `10 DJ songs with ${JSON.stringify(config)}`);
+      const titles = (await t.log()).filter(l => l.startsWith('DJ: added'));
+      assert.ok(titles.some(x => right.test(x)) && !titles.some(x => wrong.test(x)), `${JSON.stringify(config)}: ${titles.join(', ')}`);
+    }));
   });
 
   test('takes turns: every song people asked for in the whole history is a starting point once, in a random order, before any is used again', async () => {
@@ -252,7 +259,7 @@ describe('the DJ', { concurrency: AT_ONCE }, () => {
     assert.equal((await d.log()).filter(l => /^DJ: added "Broken Band/.test(l)).length, 1, 'picked once, not again and again');
   });
 
-  test('only songs between 1 and 20 minutes are starting points: says so if that\'s all there is, and goes on from one once there is one', async () => {
+  test('only songs between 1 and 10 minutes are starting points: says so if that\'s all there is, and goes on from one once there is one', async () => {
     const now = Date.now();
     const s = await start({ here: {}, history: [
       { url: yt('long_000001'), title: 'Song long_000001', by: 'Bob', t: now, duration: 7260 },
@@ -260,7 +267,7 @@ describe('the DJ', { concurrency: AT_ONCE }, () => {
     ] });
     const asked = () => { try { return fs.readFileSync(path.join(s.dir, 'mix-requests.log'), 'utf8').trim().split('\n').map(l => l.split('\t')[0]); } catch { return []; } };
     await say(s, 'Bob', '!dj on');
-    await waitFor(async () => (await s.state()).chat.some(m => m.by === 'DJ' && /between 1 and 20 minutes long/.test(m.text)), 8000, 'the DJ to say it needs a song of the right length');
+    await waitFor(async () => (await s.state()).chat.some(m => m.by === 'DJ' && /between 1 minute and 10 minutes long/.test(m.text)), 8000, 'the DJ to say it needs a song of the right length');
     assert.deepEqual(asked(), [], 'it didn\'t ask YouTube for songs like them');
     await aliceSong(s, 'musc_000003');
     assert.equal((await s.state()).history.find(h => h.url.endsWith('musc_000003')).duration, 200, 'the history keeps how long it is');

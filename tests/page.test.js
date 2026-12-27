@@ -2,7 +2,7 @@
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs'), path = require('path');
-const { testServers, song, yt, ROOT, PASSWORD } = require('./helpers');
+const { testServers, song, yt, sleep, ROOT, PASSWORD } = require('./helpers');
 
 const start = testServers({ after });
 let s;
@@ -162,6 +162,11 @@ test('the queue is only sent when it isn\'t the one the page has: after a new so
   assert.equal(await news(), undefined, 'just once');
   await q.post('/add', { url: yt('okay_000001') });
   assert.equal((await news()).length, 2);
+  const later = await start({ initial: { queue: [song(2, 'Song B', 'Alice', { status: 'failed', error: 'YouTube bot check', tries: 1, retryAt: Date.now() + 600000, file: undefined })] } });
+  const waiting = await later.state();
+  assert.ok(waiting.queue[0].retryIn > 500, 'a song waiting to try again says how long');
+  await sleep(1100);
+  assert.equal((await later.get(`/state?queue=${waiting.queueRev}`)).json.queue, undefined, 'its countdown alone doesn\'t send the queue again');
   const { looksRev } = await q.state(), looks = async () => { const { colors, faces } = (await q.get(`/state?looks=${looksRev}`)).json; return [colors, faces?.Bob]; };
   assert.deepEqual(await looks(), [undefined, undefined], 'and so are colours and emojis');
   await q.post('/face', { face: '🐸' }, { as: 'Bob' });

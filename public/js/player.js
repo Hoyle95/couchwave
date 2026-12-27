@@ -67,15 +67,32 @@ let ourPauseAt = 0;
 const markOurPause = () => (ourPauseAt = Date.now());
 let audioOnly = false;
 try { audioOnly = localStorage.getItem('audioOnly') === '1'; } catch {}
-function loadVideo(id) { if (audioOnly || !id) { v.removeAttribute('src'); v.load(); } else v.src = '/video/' + id; }
+let videoLater = null;
+function loadVideo(id) { videoLater = null; if (audioOnly || !id) { v.removeAttribute('src'); v.load(); } else v.src = '/video/' + id; }
+function loadVideoAfterSound(id) {
+  loadVideo(null);
+  const load = () => {
+    if (videoLater !== load) return;
+    videoLater = null;
+    if (id !== playingId || document.hidden) return;
+    loadVideo(id);
+    v.currentTime = a.currentTime;
+    if (!a.paused) playVideo();
+  };
+  videoLater = load;
+  setTimeout(load, 5000);
+}
+a.addEventListener('canplay', () => videoLater?.());
 let vBuffering = false;
 function drawSpin() {
-  const loading = !!v.getAttribute('src') && !v.error && (v.readyState < 2 || v.seeking || vBuffering);
-  $('vSpin').hidden = audioOnly || !loading;
+  const pictureLoading = !!videoLater || !!v.getAttribute('src') && !v.error && (v.readyState < (serverPaused ? 2 : 3) || v.seeking || vBuffering || waiting);
+  const soundLoading = playingId && !serverPaused && !a.error && $('unmute').hidden && (a.readyState < 3 || a.seeking);
+  $('vSpin').hidden = audioOnly || !(pictureLoading || soundLoading);
 }
 v.addEventListener('waiting', () => { vBuffering = true; drawSpin(); });
 v.addEventListener('playing', () => { vBuffering = false; drawSpin(); });
 for (const e of ['loadstart', 'loadeddata', 'canplay', 'seeking', 'seeked', 'emptied', 'error', 'pause']) v.addEventListener(e, () => { if (e !== 'seeking') vBuffering = vBuffering && e !== 'emptied' && e !== 'pause'; drawSpin(); });
+for (const e of ['loadstart', 'canplay', 'waiting', 'playing', 'seeking', 'seeked', 'emptied', 'error']) a.addEventListener(e, drawSpin);
 function playVideo() { if (!audioOnly && !document.hidden) v.play().catch(() => {}); }
 function drawAudioOnly() {
   $('player').classList.toggle('audioMode', audioOnly);
@@ -94,16 +111,53 @@ function toggleAudioOnly() {
 }
 drawAudioOnly();
 function pauseBoth() { markOurPause(); a.pause(); v.pause(); }
-function syncVideo() { if (!audioOnly && Math.abs(v.currentTime - a.currentTime) > 0.5) v.currentTime = a.currentTime; }
+
+// ---------- Keeping the picture with the sound: a slightly different speed when it's a little out; far out, it waits for the sound or jumps to it ----------
+const FAR_OUT = 0.5, OUT = 0.04, IN_STEP = 0.015, LONGEST_WAIT = 10;
+let waiting = false, seekingSince = 0, seekTook = 0, jumps = 0, nextJump = 0;
+const setSpeed = speed => { if (v.playbackRate !== speed) v.playbackRate = speed; };
+const loaded = t => { for (let i = 0; i < v.buffered.length; i++) if (v.buffered.start(i) <= t && v.buffered.end(i) > t + 0.5) return true; return false; };
+function waitForSound(on) {
+  if (waiting === on) return;
+  waiting = on;
+  if (on) v.pause(); else if (!a.paused) playVideo();
+  drawSpin();
+}
+v.addEventListener('seeking', () => { seekingSince ||= Date.now(); });
+v.addEventListener('seeked', () => {
+  if (seekingSince) seekTook = Math.min(8, (Date.now() - seekingSince) / 1000);
+  seekingSince = 0;
+  nextJump = Date.now() + Math.min(15000, 1000 * 2 ** jumps);
+});
+v.addEventListener('emptied', () => { seekingSince = 0; jumps = 0; nextJump = 0; waitForSound(false); });
+function jumpTo(t) { jumps++; setSpeed(1); v.currentTime = Math.min(t, a.duration || Infinity); }
+function syncVideo() {
+  if (audioOnly || a.error) return waitForSound(false);
+  if (v.seeking || v.readyState < 1) return;
+  const now = a.currentTime, behind = now - v.currentTime, out = Math.abs(behind), soundLoading = a.readyState < 3 || a.seeking;
+  if (waiting && (behind > -0.1 || behind < -LONGEST_WAIT)) waitForSound(false);
+  if (waiting) { if (!v.paused) v.pause(); return; }
+  if (out <= FAR_OUT) {
+    jumps = 0;
+    const catchingUp = v.playbackRate !== 1 && out > IN_STEP && behind > 0 === v.playbackRate > 1;
+    return setSpeed(out > OUT || catchingUp ? 1 + Math.sign(behind) * (out > 0.2 ? 0.1 : 0.05) : 1);
+  }
+  if (behind < 0 && behind >= -LONGEST_WAIT && (soundLoading || !loaded(now))) return waitForSound(true);
+  if (soundLoading) return;
+  if (loaded(now)) jumpTo(now);
+  else if (Date.now() >= nextJump) jumpTo(now + seekTook);
+}
 
 function tryPlay() {
   playVideo();
-  a.play().catch(err => { if (err.name === 'NotAllowedError') $('unmute').hidden = false; });
+  a.play().catch(err => { if (err.name === 'NotAllowedError') { $('unmute').hidden = false; drawSpin(); } });
 }
 function unmute() {
   a.muted = false; heldLocally = false;
   try { localStorage.setItem('muted', '0'); } catch {}
   $('unmute').hidden = true;
+  drawSpin();
+  if (a.paused && !v.paused && Math.abs(v.currentTime - a.currentTime) > FAR_OUT) a.currentTime = v.currentTime;
   if (!serverPaused) tryPlay();
 }
 
@@ -125,14 +179,14 @@ const SILENCE = (() => {
   return URL.createObjectURL(new Blob([b], { type: 'audio/wav' }));
 })();
 
-let videoRetries = 0, audioRetries = 0;
+let videoRetries = 0, audioRetries = 0, movedAt = 0;
 function startTrack(item, at, play) {
   if (item.id !== playingId) { videoRetries = 0; audioRetries = 0; }
-  playingId = item.id; silent = false;
+  playingId = item.id; silent = false; movedAt = Date.now();
   markOurPause();
   a.loop = false;
   a.src = '/audio/' + item.id;
-  loadVideo(document.hidden ? null : item.id);
+  if (at > 5 && !audioOnly && !document.hidden) loadVideoAfterSound(item.id); else loadVideo(document.hidden ? null : item.id);
   a.currentTime = v.currentTime = at;
   songGain = item.gain ?? 1; applyVolume();
   setMediaSession(item);
@@ -207,7 +261,7 @@ seek.onchange = () => {
 };
 const clock = () => (a.paused && !v.paused ? v : a);
 function onTime() {
-  if (!a.paused && !document.hidden) syncVideo();
+  if (a.paused) { setSpeed(1); waitForSound(false); } else if (!document.hidden) syncVideo();
   if (!seeking) { const t = clock().currentTime; seek.value = t; showTime(t); paint(seek); }
 }
 a.ontimeupdate = () => { onTime(); pollIfDue(); };
@@ -215,6 +269,7 @@ v.ontimeupdate = onTime;
 
 let pausedBy = '';
 function updatePP() {
+  drawSpin();
   $('pp').innerHTML = icon(serverPaused ? 'play' : 'pause');
   $('pausedCard').hidden = !(serverPaused && $('idle').hidden);
   $('pausedBy').innerHTML = pausedBy ? `Paused by ${avatar(pausedBy)} ${nameTag(pausedBy)}` : 'Paused';

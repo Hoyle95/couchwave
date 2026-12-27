@@ -5,6 +5,8 @@ if (args[0] === '-version') { console.log('ffmpeg version 7.1-test'); process.ex
 if (process.env.COUCHWAVE_FAKE_HANG === 'ffmpeg') setTimeout(() => process.exit(1), 20000);
 else {
   if (args.includes('copy')) fs.writeFileSync(args.find(a => a.endsWith('.m4a')), Buffer.alloc(8 * 1024, 3));
+  const silent = args.find(a => a.endsWith('.silent.mp4'));
+  if (silent) fs.writeFileSync(silent, Buffer.alloc(48 * 1024, 5));
   const measured = () => console.error('[Parsed_ebur128_0] Summary:\n\n  Integrated loudness:\n    I:          -8.0 LUFS\n    Threshold: -18.0 LUFS');
   if (args.includes('-af') && args.includes('copy')) measured();
   else if (args.includes('-af')) {

@@ -118,6 +118,18 @@ test('leaving in the middle of a song closes its file, also when its answer wait
   }
 });
 
+test('leaving before a slow disk has answered leaves no file open', async () => {
+  const s = await start({ initial: { paused: true, current: song(1, 'Song A', 'Alice', { duration: 600, file: 'big.mp4' }) }, files: { 'big.mp4': Buffer.alloc(40 * 1024 * 1024, 1) },
+    nodeArgs: ['open-files.js', 'slow-stat.js'].flatMap(f => ['--require', path.join(__dirname, 'fakes', f)]) });
+  const c = net.connect(s.port, '127.0.0.1').on('error', () => {});
+  c.write(`GET /video/1 HTTP/1.1\r\nHost: 127.0.0.1\r\nCookie: ${await s.cookie('Alice')}\r\n\r\n`);
+  await sleep(100);
+  c.destroy();
+  const open = () => { try { return fs.readFileSync(path.join(s.dir, 'open-files'), 'utf8'); } catch { return ''; } };
+  await waitFor(() => open() !== '', 5000, 'the disk to answer');
+  await waitFor(() => open() === '0', 3000, 'the file to be closed');
+});
+
 test('once a song has been sent, the next request on the same connection is answered straight away', async () => {
   const size = 12 * 64 * 1024;
   const s = await start({ initial: { paused: true, current: song(1, 'Song A', 'Alice', { duration: 40, file: 'a.mp4' }) }, files: { 'a.mp4': Buffer.alloc(size, 1) } });

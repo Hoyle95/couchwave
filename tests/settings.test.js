@@ -19,7 +19,7 @@ test('the first start: config.json is made (a random room password, every settin
     await waitFor(() => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return false; } }, 5000, 'config.json to be made');
     const { password, ...rest } = JSON.parse(fs.readFileSync(file, 'utf8'));
     assert.match(password, /^[\w-]{8}$/, 'a random room password');
-    assert.deepEqual(rest, { port: 3000, votePercent: 60, maxVideoHours: 3, downloadAhead: 20, downloadsAtOnce: 3, public: false });
+    assert.deepEqual(rest, { port: 3000, votePercent: 60, maxVideoHours: 3, djMaxMinutes: 10, downloadAhead: 20, downloadsAtOnce: 3, public: false });
     if (process.platform !== 'win32') assert.equal(fs.statSync(file).mode & 0o777, 0o600, 'only whoever runs Couchwave can read it');
     await waitFor(() => /To let friends in from the internet/.test(logged()), 5000, 'the welcome');
     for (const line of [/Welcome to Couchwave! It's running\./, /  Open it: +http:\/\/localhost:3000\n/, new RegExp(`  Room password: +${password} +\\(in config\\.json\\)`),
@@ -56,12 +56,13 @@ test('config.json and the data folder: only whoever runs Couchwave can read them
 
 test('settings that don\'t make sense fall back to their defaults, and the log says so', async () => {
   const s = await start({
-    config: { votePercent: 'lots', maxVideoHours: -2, downloadAhead: 2.5, downloadsAtOnce: true, trustProxy: 'yes' },
+    config: { votePercent: 'lots', maxVideoHours: -2, djMaxMinutes: 0, downloadAhead: 2.5, downloadsAtOnce: true, trustProxy: 'yes' },
     initial: { current: song(1, 'Song A', 'Zed', { duration: 100000 }) },
   });
   for (const line of [
     /votePercent should be a number from 1 to 100, not "lots"; using 60/,
     /maxVideoHours should be a number of hours above 0 \(like 3, or 1\.5\), not -2; using 3/,
+    /djMaxMinutes should be a number of minutes above 1 \(like 10, or 180 for 3 hours\), not 0; using 10/,
     /downloadAhead should be a whole number of songs, 1 or more, not 2\.5; using 20/,
     /downloadsAtOnce should be a whole number, 1 or more, not true; using 3/,
     /trustProxy should be true, false, or a list of addresses like .*, not "yes"; using true/,

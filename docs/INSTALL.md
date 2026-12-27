@@ -30,7 +30,7 @@ curl -fsSL https://raw.githubusercontent.com/Hoyle95/couchwave/main/install.sh |
 Then open the address it shows (usually <http://localhost:3000>), and send your friends their address and the
 room password. Everyone picks a nickname and a password for it the first time.
 
-<p align="center"><img src="screenshot-join.png" alt="The join screen: a profile picture, a nickname with its own password, the room password below, and a Join the party button" width="450"></p>
+<p align="center"><img src="screenshot-join.webp" alt="The join screen: a profile picture, a nickname with its own password, the room password below, and a Join the party button" width="450"></p>
 
 **What it does**:
 
@@ -155,6 +155,7 @@ restart it yourself. A missing setting uses its default.
 | `port` | `3000` | The port it runs on. |
 | `votePercent` | `60` | How many of the people online must vote to skip a song or remove someone else's: 2 of 3, or 3 of 5. |
 | `maxVideoHours` | `3` | The longest video allowed, in hours (`1.5` or `0.25` work too), as each is downloaded in full. Longer ones are taken out, and Activity says why. |
+| `djMaxMinutes` | `10` | The longest song [the DJ](FEATURES.md#chat-commands-and-the-dj) adds or looks for more like, in minutes (`180` is 3 hours). It never goes over `maxVideoHours`. |
 | `downloadAhead` | `20` | How many songs at the top of the queue download early. The rest wait, so a long playlist doesn't fill the disk. |
 | `downloadsAtOnce` | `3` | How many download at the same time. Fewer is gentler on a slow connection. |
 | `public` | `false` | **Keep it `false`.** `true` removes the room password. |

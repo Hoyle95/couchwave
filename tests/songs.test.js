@@ -23,6 +23,8 @@ test('a link: queued, downloaded, and its real title and channel (in any languag
   assert.equal((await s.state()).next.channel, 'Channel okay_000001', 'the channel, for the page');
   assert.ok((await s.log()).includes('Alice: added "Song okay_000001" by Channel okay_000001'), 'log shows the title and channel, not the link');
   assert.ok(downloaded(s).some(f => f.endsWith('.m4a')), 'the audio-only copy was made');
+  assert.ok((await s.get(`/video/${q.id}`)).body.equals(Buffer.alloc(48 * 1024, 5)), 'the video is sent without its sound, which pages get on its own');
+  await waitFor(() => downloaded(s).length === 2, 3000, 'just the sound and the video to be kept');
   for (const id of ['uni_0000001', 'tab_0000001', 'noch_000001', 'topi_000001']) await s.post('/add', { url: yt(id) });
   await waitFor(async () => (await s.state()).queue.filter(x => x.status === 'ready').length === 5, 5000, 'the other downloads');
   await saved(s, 'Some Artist"');

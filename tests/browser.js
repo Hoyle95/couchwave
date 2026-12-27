@@ -1,4 +1,4 @@
-// ---------- A headless Chrome or Edge for testing the page (no npm packages: it speaks DevTools over a WebSocket) ----------
+// ---------- A headless Chrome, Edge or Brave for testing the page (no npm packages: it speaks DevTools over a WebSocket) ----------
 const fs = require('fs'), os = require('os'), path = require('path');
 const { spawn, spawnSync } = require('child_process');
 const { waitFor, sleep } = require('./helpers');
@@ -7,12 +7,14 @@ const env = process.env;
 const CANDIDATES = {
   win32: [`${env.PROGRAMFILES}\\Google\\Chrome\\Application\\chrome.exe`, `${env['PROGRAMFILES(X86)']}\\Google\\Chrome\\Application\\chrome.exe`,
     `${env.LOCALAPPDATA}\\Google\\Chrome\\Application\\chrome.exe`, `${env['PROGRAMFILES(X86)']}\\Microsoft\\Edge\\Application\\msedge.exe`,
-    `${env.PROGRAMFILES}\\Microsoft\\Edge\\Application\\msedge.exe`],
-  darwin: ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge'],
-  linux: ['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser', '/usr/bin/microsoft-edge'],
+    `${env.PROGRAMFILES}\\Microsoft\\Edge\\Application\\msedge.exe`, `${env.PROGRAMFILES}\\BraveSoftware\\Brave-Browser\\Application\\brave.exe`,
+    `${env.LOCALAPPDATA}\\BraveSoftware\\Brave-Browser\\Application\\brave.exe`],
+  darwin: ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
+    '/Applications/Brave Browser.app/Contents/MacOS/Brave Browser'],
+  linux: ['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser', '/usr/bin/microsoft-edge', '/usr/bin/brave-browser'],
 };
 const BROWSER = env.COUCHWAVE_BROWSER || (CANDIDATES[process.platform] || []).find(f => { try { return fs.statSync(f).isFile(); } catch { return false; } });
-const missing = !globalThis.WebSocket ? 'needs Node.js 22 or newer' : !BROWSER ? 'no Chrome or Edge found (set COUCHWAVE_BROWSER to use another)' : null;
+const missing = !globalThis.WebSocket ? 'needs Node.js 22 or newer' : !BROWSER ? 'no Chrome, Edge or Brave found (set COUCHWAVE_BROWSER to use another)' : null;
 
 class Browser {
   static async launch() {

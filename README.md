@@ -13,7 +13,7 @@ everyone takes turns.
 - **Looks after itself**: updates yt-dlp, retries stuck downloads, won't fill your disk, and says when there's a new version.
 - **Small and yours**: just Node.js, yt-dlp and ffmpeg. No database, no npm packages, no accounts anywhere else.
 
-![Couchwave in a browser: the search bar, a video playing with emoji reactions floating over it and a skip vote in progress, four friends online and the chat with GIFs on the right (with Activity a tab away), and below the video the queue, each song with its picture, length and channel](docs/screenshot.png)
+![Couchwave in a browser: the search bar, a video playing with emoji reactions floating over it and a skip vote in progress, four friends online and the chat with GIFs on the right (with Activity a tab away), and below the video the queue, each song with its picture, length and channel](docs/screenshot.webp)
 
 <p align="center">
   <b><a href="docs/INSTALL.md">Setup guide</a></b>

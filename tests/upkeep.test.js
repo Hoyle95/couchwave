@@ -67,6 +67,7 @@ test('ffmpeg getting stuck is stopped (after 30 minutes), and the song still pla
   const q = await waitFor(() => inQueue(s, x => x.status === 'ready'), 5000, 'the song to be ready anyway');
   await s.logHas(/ffmpeg was still going after \d+ minutes: stopped/);
   assert.equal((await s.get(`/audio/${q.id}`)).headers['content-type'], 'video/mp4', 'no audio-only copy: the page gets the video file');
+  assert.equal((await s.get(`/video/${q.id}`)).body.length, 64 * 1024, 'which still has its sound');
 });
 
 test('nearly out of disk space: downloads wait (shown in the queue and Activity) instead of filling the disk', async () => {

@@ -22,6 +22,9 @@ const noErrors = (...ps) => {
   }
 };
 
+const wav = seconds => { const n = seconds * 8000, b = Buffer.alloc(44 + n, 128); b.write('RIFF', 0); b.writeUInt32LE(36 + n, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22);
+  b.writeUInt32LE(8000, 24); b.writeUInt32LE(8000, 28); b.writeUInt16LE(1, 32); b.writeUInt16LE(8, 34); b.write('data', 36); b.writeUInt32LE(n, 40); return b; };
+
 describe('the page in a browser', { skip: missing || false, concurrency: AT_ONCE }, () => {
   before(async () => { browser = await Browser.launch(); });
   after(async () => { for (const p of pages) await p.close(); if (browser) await browser.close(); });
@@ -255,8 +258,6 @@ describe('the page in a browser', { skip: missing || false, concurrency: AT_ONCE
   });
 
   test('a locked phone (only the sound\'s own events still run): each song still starts, and one added after the queue ran dry', async () => {
-    const wav = seconds => { const n = seconds * 8000, b = Buffer.alloc(44 + n, 128); b.write('RIFF', 0); b.writeUInt32LE(36 + n, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22);
-      b.writeUInt32LE(8000, 24); b.writeUInt32LE(8000, 28); b.writeUInt16LE(1, 32); b.writeUInt16LE(8, 34); b.write('data', 36); b.writeUInt32LE(n, 40); return b; };
     const named = (id, title, duration) => song(id, title, 'Alice', { duration, file: `${id}.mp4`, audio: `${id}.m4a` });
     const files = {};
     for (const [id, seconds] of [[1, 12], [2, 6], [3, 5]]) files[`${id}.mp4`] = files[`${id}.m4a`] = wav(seconds);
@@ -293,6 +294,82 @@ describe('the page in a browser', { skip: missing || false, concurrency: AT_ONCE
       } finally { Date.now = real; }
     })()`);
     assert.deepEqual(rounds, [1, 30], 'steady while the song plays on, and right again once someone moves through it');
+    noErrors(page);
+  });
+
+  test('the picture keeps in step with the sound: a little out, it catches up without a jump; far out, it jumps, once at a time', async () => {
+    const s = await start({ initial: { current: song(1, 'Song A', 'Alice', { duration: 60, file: '1.mp4', audio: '1.m4a' }) }, files: { '1.mp4': wav(60), '1.m4a': wav(60) } });
+    const page = await open(s, 'Alice');
+    const inStep = `!v.seeking && Math.abs(v.currentTime - a.currentTime) < 0.06 && v.playbackRate === 1`;
+    await page.waitFor(`a.currentTime > 1 && v.currentTime > 1 && ${inStep}`, 15000, 'both to play in step');
+    for (const [out, jumps] of [[-0.3, 0], [0.3, 0], [-5, 1]]) {
+      await page.eval(`new Promise(r => { v.addEventListener('seeked', () => { window.jumps = 0; r(); }, { once: true }); v.currentTime = a.currentTime + ${out}; })`);
+      await page.eval(`{ v.onseeking = () => jumps++; }`);
+      await page.waitFor(inStep, 15000, `the picture to be in step again after ${out} seconds out`);
+      assert.ok(await page.eval('jumps') <= jumps, `at most ${jumps} jumps from ${out} seconds out`);
+      await page.eval('v.onseeking = null');
+    }
+    noErrors(page);
+  });
+
+  test('opening the page mid-song on a slow connection: the sound loads first, updates don\'t start it over, and the picture waits for it instead of jumping back', async () => {
+    const s = await start({ initial: { current: song(1, 'Song A', 'Alice', { duration: 300, file: '1.mp4', audio: '1.m4a' }), startedAt: Date.now() - 60000,
+      queue: [song(2, 'Song B', 'Alice', { duration: 300, file: '2.mp4', audio: '2.m4a' })] }, files: { '1.mp4': wav(300), '1.m4a': wav(300), '2.mp4': wav(300), '2.m4a': wav(300) } });
+    const page = await open(s);
+    const held = [], asked = [];
+    let holding = true;
+    const go = requestId => page.send('Fetch.continueRequest', { requestId }).catch(() => {});
+    browser.listeners.add(m => {
+      if (m.sessionId !== page.sessionId || m.method !== 'Fetch.requestPaused') return;
+      const audio = m.params.request.url.includes('/audio/');
+      asked.push(audio ? 'sound' : 'picture');
+      if (audio && holding) held.push(m.params.requestId); else go(m.params.requestId);
+    });
+    await page.send('Fetch.enable', { patterns: [{ urlPattern: '*/audio/*' }, { urlPattern: '*/video/*' }] });
+    await page.loginAs(s, 'Alice');
+    await waitFor(() => held.length, 8000, 'the page to ask for the sound');
+    const moved = await page.eval(`(async () => {
+      let moves = 0; const from = a.currentTime;
+      for (let i = 0; i < 4; i++) { await new Promise(r => setTimeout(r, 900)); await poll(); if (a.currentTime !== from) moves++; }
+      return moves;
+    })()`);
+    assert.equal(moved, 0, 'updates leave the sound alone while it loads');
+    assert.deepEqual([asked.includes('picture'), await page.visible('#vSpin')], [false, true], 'the sound comes first, with the loading circle showing');
+    holding = false;
+    held.forEach(go);
+    const inStep = `v.readyState > 2 && !v.seeking && !v.paused && Math.abs(v.currentTime - a.currentTime) < 0.06`;
+    await page.waitFor(`!a.paused && a.currentTime > 60 && ${inStep}`, 15000, 'both to play in step');
+    await page.eval(`{ window.jumps = -1; window.waited = false; v.onseeking = () => jumps++; v.onpause = () => { waited = true; };
+      Object.defineProperty(a, 'readyState', { configurable: true, get: () => 2 }); v.currentTime = a.currentTime + 5; }`);
+    await page.waitFor('waited', 5000, 'the picture to wait while the sound loads');
+    await page.eval('delete a.readyState');
+    await page.waitFor(inStep, 15000, 'the picture to carry on once the sound reaches it');
+    assert.equal(await page.eval('jumps'), 0, 'without a jump');
+    await page.waitFor(`document.getElementById('vSpin').hidden`, 5000, 'the loading circle to go, with both playing');
+    holding = true;
+    held.length = 0;
+    await page.click('#skipBtn');
+    await page.waitFor('playingId === 2 && v.readyState > 2 && v.currentTime > 0', 8000, 'the picture to load first');
+    assert.deepEqual([held.length > 0, await page.visible('#vSpin')], [true, true], 'still loading: there\'s no sound yet');
+    holding = false;
+    held.forEach(go);
+    await page.waitFor(`!a.paused && a.readyState > 2 && a.currentTime > 0 && !v.paused && document.getElementById('vSpin').hidden`, 15000, 'the loading circle to go once both play');
+    noErrors(page);
+  });
+
+  test('the queue is only drawn again when something in it changes', async () => {
+    const s = await start({ initial: { paused: true, current: song(1, 'Song A', 'Bob'), queue: [song(2, 'Song B', 'Bob'), song(3, 'Song C', 'Bob')] } });
+    const page = await open(s, 'Alice');
+    await page.waitFor(`document.querySelectorAll('#queue li[data-id]').length === 2`, 5000, 'the queue');
+    await page.eval(`{ const real = delButton; window.drawn = 0; window.delButton = (...a) => { drawn++; return real(...a); }; }`);
+    assert.equal(await page.eval(`(async () => { drawn = 0; await poll(); await poll(); return drawn; })()`), 0, 'nothing changed: not drawn');
+    await s.state('Bob');
+    await page.eval('poll()');
+    await page.waitFor(`/out of 2/.test(document.querySelector('#queue .del').title)`, 5000, 'the votes needed, now Bob is here');
+    await s.post('/color', { color: '#123456' }, { as: 'Bob' });
+    await page.waitFor(`document.querySelector('#queue .avatar').style.background.includes('18, 52, 86')`, 5000, 'Bob\'s new colour');
+    await s.post('/remove', { id: 2 }, { as: 'Bob' });
+    await page.waitFor(`document.querySelectorAll('#queue li[data-id]').length === 1`, 5000, 'a removed song to go');
     noErrors(page);
   });
 
@@ -356,6 +433,42 @@ describe('the page in a browser', { skip: missing || false, concurrency: AT_ONCE
     await page.waitFor(`document.getElementById('findList').textContent === 'Couldn\\'t find anything for "nothing"'`, 8000, 'it to say so');
     await page.click('#findCancel');
     assert.deepEqual([await page.visible('#findModal'), await searched()], [false, 5], 'Cancel closes it, with nothing added');
+    noErrors(page);
+  });
+
+  test('searching again in the pop-up: the box has what you searched for, ready to change; a new search replaces the results and stops the one before; a link pasted there is added', async () => {
+    const s = await start({ initial: { current: song(1, 'Playing now', 'Zed', { duration: 100000 }) } });
+    const page = await open(s, 'Alice');
+    const again = async text => { await page.type('#findText', text); await page.submit('#findForm'); };
+    const rows = () => page.eval(`[...document.querySelectorAll('#findList .find')].map(b => b.dataset.url)`), value = id => page.eval(`document.getElementById('${id}').value`);
+    await page.type('#url', 'nothing');
+    await page.submit('#addForm');
+    await page.waitFor(`/Couldn't find anything/.test(document.getElementById('findList').textContent)`, 8000, 'nothing found');
+    assert.deepEqual([await page.visible('#findText'), await value('findText'), await page.eval(`document.activeElement.id`)], [true, 'nothing', 'findText'], 'ready to change');
+    await again('   ');
+    assert.match(await page.text('#findList'), /Couldn't find anything/, 'an empty box does nothing');
+    await again('stuck again');
+    await page.waitFor(`/Searching for "stuck again"/.test(document.getElementById('findList').textContent)`, 3000, 'the new search');
+    assert.equal(await page.visible('#findText'), true, 'the box stays while it searches');
+    await again('first try');
+    await page.waitFor(`document.querySelectorAll('#findList .find').length === 2`, 8000, 'the search after it, without waiting for the stuck one');
+    await page.click('#findList .find');
+    assert.equal(await page.eval(`document.getElementById('findAdd').disabled`), false, 'one picked');
+    const before = await rows();
+    await again('second try');
+    await page.waitFor(`document.querySelectorAll('#findList .find').length === 2 && document.querySelector('#findList .find').dataset.url !== ${JSON.stringify(before[0])}`, 8000, 'new results');
+    assert.equal(await page.eval(`document.getElementById('findAdd').disabled`), true, 'nothing picked in the new results');
+    const [wanted] = await rows();
+    await page.click('#findList .find');
+    await page.click('#findAdd');
+    await waitFor(async () => (await s.state()).queue.map(q => q.url).join() === wanted, 5000, 'just the song picked last to be queued');
+    await page.waitFor(`document.getElementById('url').value === '' && document.getElementById('findModal').hidden`, 3000, 'the pop-up closed and the box emptied');
+    await page.type('#url', 'nothing');
+    await page.submit('#addForm');
+    await page.waitFor(`/Couldn't find anything/.test(document.getElementById('findList').textContent)`, 8000, 'nothing found');
+    await again(yt('okay_000009'));
+    await waitFor(async () => (await s.state()).queue.some(q => q.url === yt('okay_000009')), 5000, 'the link to be queued');
+    assert.equal(await page.visible('#findModal'), false);
     noErrors(page);
   });
 

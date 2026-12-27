@@ -439,7 +439,8 @@ body.fs #chat, body.fs #log { flex: 1 1 0; height: auto; }
 @keyframes popIn { from { opacity: 0; transform: translateY(14px) scale(.95); } }
 #findList { display: grid; gap: 10px; margin-bottom: 16px; }
 .find-card:focus { outline: none; }
-.find-card.finding { max-width: 340px; }
+#findForm { display: flex; gap: 8px; margin-bottom: 14px; }
+#findForm input { flex: 1; min-width: 0; }
 .find-card.finding #findTitle, .find-card.finding .find-btns { display: none; }
 .find-card.finding #findList { margin: 0; }
 .find-wait { display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 18px 8px; color: var(--soft); text-align: center; overflow-wrap: anywhere; }

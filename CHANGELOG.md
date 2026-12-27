@@ -4,9 +4,29 @@ Changes to Couchwave, newest first. "Unreleased" is what's been added since the 
 
 ## Unreleased
 
+### Added
+
+- **Choose how long the DJ's songs can be**, with `djMaxMinutes` in `config.json`. It's 10 minutes unless you change it.
+- **Search again without closing the results**: the pop-up has its own search box, with what you typed ready to change.
+
+### Changed
+
+- **The DJ now sticks to songs up to 10 minutes long**, instead of 20. To go back, add `"djMaxMinutes": 20` to `config.json`.
+- **Less to send to everyone watching**: videos no longer carry a second copy of the sound, which pages play on its own.
+  This is for songs downloaded from now on.
+- **Smoother on phones with a long queue**: the page only redraws the queue when something in it changes.
+- Pages fetch less while a song waits to try again: the queue is no longer sent each time just for its countdown.
+- The download is much smaller, at under 1 MB instead of 2.4 MB, so updating is quicker.
+
 ### Fixed
 
 - **On Windows, Couchwave could start twice within a second** when it hadn't run for a while, or had just been unzipped.
+- **The picture could stay up to half a second out of step with the sound**, mostly after a slow connection. Now it's
+  checked all the time and eased back into step within a few seconds, without touching the sound.
+- **Opening or refreshing the page mid-song could leave the video stuck loading, or the sound very late**, mostly with
+  long videos on a slow connection. The sound now loads first, and the picture waits for it instead of jumping back.
+- **The loading circle now stays until both the video and the sound are ready**. It used to go as soon as the video was.
+- On a slow disk, a song's file could stay open if someone left just as it was about to be sent.
 
 ## v0.7.0 beta (2026-12-22)
 

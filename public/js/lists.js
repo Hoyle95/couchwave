@@ -21,21 +21,18 @@ function askPlaylist(hasVideo) {
   });
 }
 
-// ---------- Choosing from what a search found ----------
-function chooseSong(query) {
-  const modal = $('findModal'), list = $('findList'), addBtn = $('findAdd'), stop = new AbortController();
-  const card = modal.querySelector('.find-card');
-  card.classList.add('finding');
-  list.innerHTML = `<div class="find-wait">Searching for "${esc(query)}"…</div>`;
-  const picked = [];
+// ---------- Choosing from what a search found, or searching again ----------
+const isLink = text => /^(https?:\/\/|((www|m|music)\.)?(youtube\.com|youtu\.be)\/)/i.test(text);
+function chooseSong(first) {
+  const modal = $('findModal'), list = $('findList'), addBtn = $('findAdd'), input = $('findText');
+  const card = modal.querySelector('.find-card'), picked = [];
+  let stop = null;
   const showPicked = () => {
     addBtn.disabled = !picked.length;
     addBtn.innerHTML = `${icon('plus')} Add ${picked.length > 1 ? `${picked.length} songs ` : ''}to queue`;
   };
-  showPicked();
   modal.hidden = false;
   card.tabIndex = -1;
-  card.focus();
   return new Promise(resolve => {
     const rows = () => [...list.querySelectorAll('.find:not(:disabled)')];
     const close = answer => {
@@ -55,6 +52,7 @@ function chooseSong(query) {
     const onKey = e => {
       if (e.key === 'Escape') return close(null);
       const all = rows(), at = all.indexOf(document.activeElement);
+      if (e.key === 'ArrowDown' && document.activeElement === input && all.length) { e.preventDefault(); return all[0].focus(); }
       if (at < 0 || !/^Arrow(Up|Down)$/.test(e.key)) return;
       e.preventDefault();
       all[(at + (e.key === 'ArrowDown' ? 1 : all.length - 1)) % all.length].focus();
@@ -68,20 +66,44 @@ function chooseSong(query) {
       if (b && !b.disabled && e.detail < 2) pick(b);
     };
     list.ondblclick = e => { const b = e.target.closest('.find'); if (b && !b.disabled) { pick(b, true); addPicked(); } };
-    fetch('/search', { method: 'POST', body: JSON.stringify({ q: query }), signal: stop.signal }).catch(() => null).then(async r => {
+    const search = async query => {
+      stop?.abort();
+      const { signal } = stop = new AbortController();
+      picked.length = 0;
+      showPicked();
+      input.value = $('url').value = query;
+      card.classList.add('finding');
+      list.innerHTML = `<div class="find-wait">Searching for "${esc(query)}"…</div>`;
+      card.focus();
+      const r = await fetch('/search', { method: 'POST', body: JSON.stringify({ q: query }), signal }).catch(() => null);
       const found = r && r.ok ? await r.json().catch(() => null) : null, why = found ? '' : await failText(r);
-      if (modal.hidden || stop.signal.aborted) return;
+      if (signal.aborted) return;
+      const typing = document.activeElement === input;
       card.classList.remove('finding');
       $('findTitle').textContent = found ? 'Pick songs' : 'Nothing to pick';
-      if (!found) { list.innerHTML = `<div class="empty">${esc(why)}</div>`; return; }
+      if (!found) {
+        list.innerHTML = `<div class="empty">${esc(why)}</div>`;
+        if (!typing && !matchMedia('(pointer: coarse)').matches) input.select();
+        return;
+      }
       list.innerHTML = found.songs.map(s => `
         <button type="button" class="find" aria-pressed="false" data-url="${esc(s.url)}"${s.here ? ' disabled' : ''}>
           <span class="qthumb">${icon('music')}<img class="thumb" src="${esc(ytThumbSmall(s.url))}" alt="" referrerpolicy="no-referrer"><span class="qlen">${fmt(s.duration)}</span></span>
           <span class="findText">${esc(s.title)}<small>${esc([s.channel, s.here].filter(Boolean).join(' · '))}</small></span>
           ${icon('check')}
         </button>`).join('');
-      (rows()[0] || $('findCancel')).focus();
-    });
+      if (!typing) (rows()[0] || $('findCancel')).focus();
+    };
+    $('findForm').onsubmit = e => {
+      e.preventDefault();
+      const query = input.value.trim();
+      if (!query) return;
+      if (!isLink(query)) return search(query);
+      close(null);
+      $('url').value = query;
+      $('addForm').requestSubmit();
+    };
+    search(first);
   });
 }
 
@@ -91,7 +113,10 @@ async function add(e) {
   const input = $('url'), typed = input.value.trim();
   if (adding || !typed || !$('findModal').hidden) return;
   let playlist = false, link = typed;
-  if (!/^(https?:\/\/|((www|m|music)\.)?(youtube\.com|youtu\.be)\/)/i.test(typed)) return addPicked(typed, await chooseSong(typed));
+  if (!isLink(typed)) {
+    const links = await chooseSong(typed);
+    return addPicked(input.value.trim(), links);
+  }
   if (/^https?:\/\//i.test(link) && /[?&]list=/.test(link) && !/[?&]list=(?:WL|LL|LM)(?:[&#]|$)/.test(link)) {
     const choice = await askPlaylist(/[?&]v=|youtu\.be\/[\w-]{11}/.test(link));
     if (!choice) return;
