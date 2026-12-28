@@ -107,7 +107,7 @@ test('--remove-song: by queue number, link or part of the name, straight away an
   r = await s.command('--remove-song', 'not in the queue');
   assert.deepEqual([r.status, /Nothing in the queue matches "not in the queue"/.test(r.stdout)], [1, true]);
   r = await s.command('--remove-song');
-  assert.match(r.stdout, /^Usage: node server\.js --remove-song <queue number, YouTube link or part of the name>\n\nThe queue is empty\./);
+  assert.match(r.stdout, /^Usage: node server\.js --remove-song <queue number, link or part of the name>\n\nThe queue is empty\./);
   await s.post('/add', { url: yt('rmsd_000004') }, { as: 'Bob' });
   await saved(s, 'rmsd_000004');
   await s.stop();

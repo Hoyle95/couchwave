@@ -22,11 +22,14 @@ function askPlaylist(hasVideo) {
 }
 
 // ---------- Choosing from what a search found, or searching again ----------
-const isLink = text => /^(https?:\/\/|((www|m|music)\.)?(youtube\.com|youtu\.be)\/)/i.test(text);
+const isLink = text => /^(https?:\/\/|([\w-]+\.)+[a-z]{2,}\/\S)/i.test(text);
+const isFile = url => /^upload:/.test(url || '');
 function chooseSong(first) {
   const modal = $('findModal'), list = $('findList'), addBtn = $('findAdd'), input = $('findText');
   const card = modal.querySelector('.find-card'), picked = [];
-  let stop = null;
+  let stop = null, site = 'main', searched = first;
+  const showSite = () => { for (const b of $('findSites').children) b.setAttribute('aria-pressed', String(b.dataset.site === site)); };
+  showSite();
   const showPicked = () => {
     addBtn.disabled = !picked.length;
     addBtn.innerHTML = `${icon('plus')} Add ${picked.length > 1 ? `${picked.length} songs ` : ''}to queue`;
@@ -66,16 +69,25 @@ function chooseSong(first) {
       if (b && !b.disabled && e.detail < 2) pick(b);
     };
     list.ondblclick = e => { const b = e.target.closest('.find'); if (b && !b.disabled) { pick(b, true); addPicked(); } };
+    $('findSites').onclick = e => {
+      const b = e.target.closest('[data-site]');
+      if (!b || b.dataset.site === site) return;
+      site = b.dataset.site;
+      showSite();
+      const typed = input.value.trim();
+      search(typed && !isLink(typed) ? typed : searched);
+    };
     const search = async query => {
+      searched = query;
       stop?.abort();
       const { signal } = stop = new AbortController();
       picked.length = 0;
       showPicked();
       input.value = $('url').value = query;
       card.classList.add('finding');
-      list.innerHTML = `<div class="find-wait">Searching for "${esc(query)}"…</div>`;
+      list.innerHTML = `<div class="find-wait">Searching ${esc($('findSites').querySelector(`[data-site="${site}"]`).textContent)} for "${esc(query)}"…</div>`;
       card.focus();
-      const r = await fetch('/search', { method: 'POST', body: JSON.stringify({ q: query }), signal }).catch(() => null);
+      const r = await fetch('/search', { method: 'POST', body: JSON.stringify({ q: query, site }), signal }).catch(() => null);
       const found = r && r.ok ? await r.json().catch(() => null) : null, why = found ? '' : await failText(r);
       if (signal.aborted) return;
       const typing = document.activeElement === input;
@@ -88,7 +100,7 @@ function chooseSong(first) {
       }
       list.innerHTML = found.songs.map(s => `
         <button type="button" class="find" aria-pressed="false" data-url="${esc(s.url)}"${s.here ? ' disabled' : ''}>
-          <span class="qthumb">${icon('music')}<img class="thumb" src="${esc(ytThumbSmall(s.url))}" alt="" referrerpolicy="no-referrer"><span class="qlen">${fmt(s.duration)}</span></span>
+          <span class="qthumb">${icon('music')}${ytThumb(s.url) ? `<img class="thumb" src="${esc(ytThumbSmall(s.url))}" alt="" referrerpolicy="no-referrer">` : ''}${s.duration > 0 ? `<span class="qlen">${fmt(s.duration)}</span>` : ''}</span>
           <span class="findText">${esc(s.title)}<small>${esc([s.channel, s.here].filter(Boolean).join(' · '))}</small></span>
           ${icon('check')}
         </button>`).join('');
@@ -127,7 +139,7 @@ async function add(e) {
     const r = await fetch('/add', { method: 'POST', body: JSON.stringify({ url: link, playlist }) }).catch(() => null);
     if (!r || !r.ok) {
       const why = await failText(r);
-      if (/^(That link looks cut off|Not a YouTube link)/.test(why) && input.value.trim() === typed) { input.value = ''; input.focus(); }
+      if (/^(That link looks cut off|Couchwave can't play that (?:kind of )?link)/.test(why) && input.value.trim() === typed) { input.value = ''; input.focus(); }
       return notice(why);
     }
     if (input.value.trim() === typed) input.value = '';
@@ -147,6 +159,57 @@ async function addPicked(typed, links) {
     if (added && $('url').value.trim() === typed) $('url').value = '';
     poll();
   } finally { adding = false; }
+}
+
+// ---------- Adding a file, a part at a time ----------
+let uploadMB = 0, upload = null;
+addEventListener('pagehide', () => { if (upload?.id) navigator.sendBeacon('/upload/cancel', JSON.stringify({ id: upload.id })); });
+function pickFile() {
+  if (upload) return notice('One file at a time: wait for this one, or cancel it');
+  $('file').value = '';
+  $('file').click();
+}
+function cancelUpload() { if (upload) { upload.stopped = true; upload.abort.abort(); } }
+$('file').onchange = () => { const f = $('file').files[0]; if (f) sendFile(f); };
+async function sendFile(file) {
+  if (upload) return;
+  if (file.size > uploadMB * 1024 * 1024) return notice(`That file is too big: the most is ${uploadMB} MB`);
+  const mine = upload = { stopped: false, abort: new AbortController() }, { signal } = mine.abort;
+  const show = (sent, note = '') => { $('uploadText').textContent = `Adding "${file.name}": ${Math.floor(sent / file.size * 100)}%${note}`; };
+  show(0);
+  $('uploading').hidden = false;
+  let id = null;
+  try {
+    const r = await fetch('/upload', { method: 'POST', body: JSON.stringify({ name: file.name, size: file.size }), signal }).catch(() => null);
+    const start = r && r.ok ? await r.json().catch(() => null) : null;
+    if (!start) { if (!mine.stopped) notice(await failText(r)); return; }
+    id = mine.id = start.id;
+    let size = 512 * 1024;
+    for (let at = 0; at < file.size;) {
+      let p = null, bytes, began;
+      for (let tries = 1, wait = 1000; ; tries++, wait = Math.min(wait * 2, 15000)) {
+        bytes = file.slice(at, at + size);
+        began = Date.now();
+        p = await fetch(`/upload/part?id=${id}&at=${at}`, { method: 'POST', body: bytes, signal }).catch(() => null);
+        if (mine.stopped || tries >= 15 || (p && p.status < 500 && p.status !== 408)) break;
+        show(at, ', waiting for the connection');
+        await new Promise(r => { setTimeout(r, wait); signal.addEventListener('abort', r, { once: true }); });
+        if (mine.stopped) return;
+        if (!p || p.status === 408) size = 128 * 1024;
+      }
+      if (!p || !p.ok) { if (!mine.stopped) notice(await failText(p)); return; }
+      at += bytes.size;
+      show(at);
+      const took = Date.now() - began;
+      size = took < 2000 ? Math.min(size * 2, start.part) : took > 6000 ? Math.max(size / 2, 128 * 1024) : size;
+    }
+    id = null;
+    poll();
+  } finally {
+    if (id) post('/upload/cancel', { id });
+    upload = null;
+    $('uploading').hidden = true;
+  }
 }
 
 // ---------- Queue, Activity and History ----------
@@ -183,7 +246,7 @@ async function copyLink(url, b) {
   if (!ok) return copyBox(url);
   b.classList.add('done'); b.innerHTML = icon('check'); b.title = 'Copied!';
   clearTimeout(b._t);
-  b._t = setTimeout(() => { b.classList.remove('done'); b.innerHTML = icon('copy'); b.title = 'Copy the YouTube link'; }, 1500);
+  b._t = setTimeout(() => { b.classList.remove('done'); b.innerHTML = icon('copy'); b.title = 'Copy the video link'; }, 1500);
 }
 const undoSeen = {};
 $('log').onclick = e => {
@@ -283,9 +346,10 @@ function drawHistory() {
   $('historyCount').textContent = historyList.length;
   const html = historyList.map(h => `
     <li>
-      <a href="${esc(h.url)}" target="_blank" rel="noopener" title="Open on YouTube">${icon('music')}<img class="hthumb thumb" src="${esc(ytThumbSmall(h.url))}" alt="" loading="lazy" referrerpolicy="no-referrer">${h.duration > 0 ? `<span class="hlen" title="How long it is">${fmt(h.duration)}</span>` : ''}</a>
+      <a ${isFile(h.url) ? 'title="A file someone added"' : `href="${esc(h.url)}" target="_blank" rel="noopener" title="Open the video"`}>${icon('music')}<img class="hthumb thumb" src="${esc(ytThumbSmall(h.url))}" alt="" loading="lazy" referrerpolicy="no-referrer">${h.duration > 0 ? `<span class="hlen" title="How long it is">${fmt(h.duration)}</span>` : ''}</a>
       <span class="htitle" title="${esc(h.title)}${h.channel ? ` by ${esc(h.channel)}` : ''}">${esc(h.title)}${byChannel(h)}</span>
-      <span class="hmeta">${avatar(h.by)} ${nameTag(h.by)}<span class="hbtns">${h.by === DJ_NAME ? likeButton(h) : ''}<button class="ghost copy" data-url="${esc(h.url)}" title="Copy the YouTube link" aria-label="Copy the YouTube link">${icon('copy')}</button><button class="ghost requeue" data-url="${esc(h.url)}" title="Add it to the queue again" aria-label="Add it to the queue again">${icon('plus')}</button></span></span>
+      <span class="hmeta">${avatar(h.by)} ${nameTag(h.by)}<span class="hbtns">${h.by === DJ_NAME ? likeButton(h) : ''}${isFile(h.url) ? '' : `<button class="ghost copy" data-url="${esc(h.url)}" title="Copy the video link" aria-label="Copy the video link">${icon('copy')}</button><button class="ghost requeue" data-url="${esc(h.url)}" title="Add it to the queue again" aria-label="Add it to the queue again">${icon('plus')}</button>`}</span></span>
+      <span class="hmeta">${cameFrom(h.url)}</span>
       <span class="hmeta htime"><span class="hwhen" title="When it played">${icon('clock')}${whenPlayed(h.t)}</span></span>
     </li>`).join('') || '<li class="empty">Nothing played yet</li>';
   if (html !== lastHistory) { $('history').innerHTML = html; lastHistory = html; }
@@ -296,5 +360,12 @@ function drawLog() {
     `<li><span class="time">${hhmm(e.t)}</span><span>${e.by ? `${nameTag(e.by, 'b')} ` : ''}${esc(e.text)}</span>${e.undo && e.by === myName ? (undoSeen[e.undo] = undoSeen[e.undo] || Date.now(), `<button class="ghost undo" data-undo="${+e.undo}" title="Put it back in the queue">Undo</button>`) : ''}</li>`);
   drawList($('log'), lines.length ? lines : ['<li class="empty">Nothing yet</li>']);
   stickLog();
+}
+function drawProgress(far = {}) {
+  for (const badge of $('queue').querySelectorAll('[data-far]')) {
+    const now = far[badge.closest('li').dataset.id], text = `${now?.converting ? 'Converting' : 'Downloading'}${now ? ` ${now.p}%` : ''}`;
+    if (badge.textContent !== text) badge.textContent = text;
+    badge.title = now?.converting ? 'Making it playable in every browser' : 'Downloading to the computer running Couchwave';
+  }
 }
 const QUEUE_BADGE = { ready: 'Ready', downloading: 'Downloading', waiting: 'Waiting', failed: 'Failed' };

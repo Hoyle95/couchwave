@@ -9,9 +9,9 @@ Couchwave needs **Node.js 22 or newer**, **yt-dlp** and **ffmpeg**. The one-line
 - **Look after it**: [updating](#updating), [your data](#your-data), [troubleshooting](#troubleshooting)
 
 > [!TIP]
-> **Run it at home**, on a spare PC, a Raspberry Pi or a NAS. YouTube's bot check often blocks rented servers
+> **Run it at home**, on a spare PC, a Raspberry Pi or a NAS. video sites' bot checks often block rented servers
 > and cloud hosts, but rarely a home connection. A rented server can work, but expect to need
-> [`youtubeCookies`](#youtubecookies).
+> [`videoCookies`](#videocookies).
 
 ## One-line install
 
@@ -161,7 +161,9 @@ restart it yourself. A missing setting uses its default.
 | `public` | `false` | **Keep it `false`.** `true` removes the room password. |
 | `trustProxy` | see [below](#trustproxy) | Which proxies to believe about who's visiting. Most setups don't need it. |
 | `updateCheck` | `true` | Asks GitHub once a day for a newer release and says so in Activity. It installs nothing and sends nothing about you. |
-| `youtubeCookies` | off | A signed-in YouTube account, if the bot check won't go away. See [below](#youtubecookies). |
+| `allowUploads` | `true` | Lets people add video and sound files from their own device. `false` turns it off and hides the button. |
+| `maxUploadMB` | `2000` | The biggest file someone can add, in megabytes. |
+| `videoCookies` | off | A signed-in account, if the bot check won't go away. See [below](#videocookies). |
 | `klipyKey` | off | Your own key for [GIFs in the chat](#gifs-in-the-chat). |
 | `gifFilter` | `"medium"` | How strict KLIPY is about GIFs: `"off"`, `"low"`, `"medium"` or `"high"`. |
 
@@ -179,17 +181,19 @@ limits on guessing passwords, so keep those networks to people you trust.
 - **`false`** trusts none. Use it when nothing sits in front of Couchwave, and always if the internet can reach it
   directly (like Docker Desktop with a router port opened).
 
-### youtubeCookies
+### videoCookies
 
-Only for when YouTube's bot check keeps stopping downloads, or a video needs a signed-in account. Use either:
+Only for when the bot check keeps stopping downloads, or a video needs a signed-in account. Use either:
 
 - **a cookies file** in the Netscape `cookies.txt` format, exported from a browser where you're signed in
   ([yt-dlp's guide](https://github.com/yt-dlp/yt-dlp/wiki/Extractors#exporting-youtube-cookies)). Keep it in `data/`:
-  `"youtubeCookies": "data/youtube-cookies.txt"`,
+  `"videoCookies": "data/video-cookies.txt"`,
 - **or a browser on this computer**: `"firefox"`, `"chrome"`, `"edge"`, `"brave"`, `"opera"`, `"vivaldi"`,
   `"whale"`, `"chromium"` or `"safari"`. On Windows, Chrome and Edge usually can't be read: use Firefox or a file.
 
-**Use a spare Google account.** YouTube can block an account it thinks is a bot, and everyone in the room can play
+It's only used for the site that searches read, never for the others. Its old name, `youtubeCookies`, still works.
+
+**Use a spare account.** The site can block an account it thinks is a bot, and everyone in the room can play
 anything it can see, like a private video shared with it. Only its own lists (Watch Later, likes, history,
 subscriptions) are refused.
 
@@ -346,12 +350,12 @@ If it's cut short, run it again. It doesn't work in Docker or a git copy.
 
 **Songs**
 
-- **"Blocked by YouTube", "YouTube rate limit" or "bot check"**: run `yt-dlp -U`, then use the song's retry button.
-  If that doesn't help, YouTube is checking your connection, often after many downloads, on a VPN or on a rented
+- **"Blocked by the site", "Rate limit" or "Bot check"**: run `yt-dlp -U`, then use the song's retry button.
+  If that doesn't help, the site is checking your connection, often after many downloads, on a VPN or on a rented
   server. At home it usually passes within hours. Meanwhile downloads and searches pause (a minute, then longer, up
-  to 15), then go one song at a time. If it keeps coming back, see [`youtubeCookies`](#youtubecookies).
-- **One song keeps failing** while others work: YouTube wants a signed-in account for it. Pick another version, or
-  use [`youtubeCookies`](#youtubecookies). `node server.js --remove-song <its number>` removes it without a vote.
+  to 15), then go one song at a time. If it keeps coming back, see [`videoCookies`](#videocookies).
+- **One song keeps failing** while others work: the site wants a signed-in account for it. Pick another version, or
+  use [`videoCookies`](#videocookies). `node server.js --remove-song <its number>` removes it without a vote.
 - **"Download stalled"**: it got nowhere for 5 minutes, and is tried again. If it keeps happening, check the internet
   connection.
 - **"Disk full"**: less than 2 GB is free. Free some space and downloads carry on within a minute.

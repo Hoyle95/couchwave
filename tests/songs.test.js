@@ -59,16 +59,16 @@ test('a song\'s length is known in the queue before it downloads, when YouTube s
 
 test('not a YouTube link, a cut-off one, far too much text, someone\'s own YouTube list (Watch Later, likes, history), or nothing at all: refused, and nothing in Activity; a song from your Watch Later is added on its own', async () => {
   const s = await start();
-  for (const url of ['https://example.com/video', 'daft punk']) assert.deepEqual([(await s.post('/add', { url })).status, (await s.post('/add', { url })).text], [400, 'Not a YouTube link'], url);
+  for (const url of ['https://example.com/video', 'daft punk']) assert.deepEqual([(await s.post('/add', { url })).status, (await s.post('/add', { url })).text], [400, 'Couchwave can\'t play that link. Try one from another site, or add the video as a file'], url);
   assert.equal((await s.post('/add', { url: '   ' })).status, 400);
   assert.equal((await s.post('/add', { url: '\u0000\u0007' })).status, 400);
   const long = await s.post('/add', { url: 'x'.repeat(5000) });
   assert.deepEqual([long.status, long.text], [413, 'That\'s too long']);
   for (const url of ['https://www.youtube.com/watch?v=R8wM-EaYVd', 'https://youtu.be/R8wM-Ea', 'https://youtube.com/shorts/abc123']) {
     const r = await s.post('/add', { url });
-    assert.deepEqual([r.status, r.text], [400, 'That link looks cut off. Copy the whole link from YouTube again'], url);
+    assert.deepEqual([r.status, r.text], [400, 'That link looks cut off. Copy the whole link again'], url);
   }
-  const own = 'That\'s a list from someone\'s own YouTube account (like Watch Later, liked videos or history), so it can\'t be added. Add its songs one at a time';
+  const own = 'That\'s a list from someone\'s own account (like Watch Later, liked videos or history), so it can\'t be added. Add its songs one at a time';
   for (const [url, playlist] of [['https://www.youtube.com/playlist?list=WL', true], ['https://www.youtube.com/playlist?list=LL', false], ['music.youtube.com/playlist?list=LM', true],
     ['https://www.youtube.com/feed/history', false], ['https://www.youtube.com/feed/subscriptions', true], ['https://www.youtube.com/feed/library', false], [yt('own_0000001') + '&list=WL&index=3', true]]) {
     const r = await s.post('/add', { url, playlist });
@@ -124,14 +124,15 @@ test('searching from the pop-up: up to 5 results, best first, marked when alread
   const reads = () => { try { return fs.readFileSync(path.join(s.dir, 'list-reads.log'), 'utf8').trim().split('\n').length; } catch { return 0; } };
   r = await search('ratelimit please');
   assert.equal(r.status, 503);
-  assert.match(r.text, /^YouTube asked Couchwave to slow down, so searching waits a little\. Try again in \d+ minutes?$/, 'YouTube\'s answer, not "nothing found"');
+  assert.match(r.text, /^The video site asked Couchwave to slow down, so searching waits a little\. Try again in \d+ minutes?$/, 'YouTube\'s answer, not "nothing found"');
   const before = reads();
   r = await search('anything else', 'Bob');
   assert.equal(r.status, 503, 'while YouTube\'s pause lasts, searches wait too');
   assert.equal(reads(), before, 'without asking YouTube');
   for (let i = 0; i < 4; i++) assert.notEqual((await search(`one more ${i}`)).status, 429);
   r = await search('one too many');
-  assert.deepEqual([r.status, r.text], [429, 'Slow down a little: you\'ve searched a lot. Try again in a minute'], 'the 11th search in a minute');
+  assert.deepEqual([r.status, r.text], [429, 'Slow down a little: you\'ve searched a lot there. Try again in a minute, or search another site'], 'the 11th search in a minute');
+  assert.notEqual((await s.post('/search', { q: 'x', site: 'soundcloud' })).status, 429, 'each site is counted on its own');
 });
 
 test('what searches found is remembered for adding (its name and length) only for the last 500 songs and 15 minutes', async () => {
@@ -257,7 +258,7 @@ test('a download that fails says why; YouTube\'s hiccups are retried by themselv
   const cases = [
     ['fail_perm01', 'Unavailable', false], ['fail_priv01', 'Private video', false], ['fail_age001', 'Age-restricted', false],
     ['fail_memb01', 'Members only', false], ['live_000001', 'Livestreams aren\'t supported', false],
-    ['fail_temp01', 'Blocked by YouTube (403)', true], ['fail_503001', 'YouTube had a problem (503)', true], ['fail_format', 'YouTube didn\'t offer the video', true],
+    ['fail_temp01', 'Blocked by the site (403)', true], ['fail_503001', 'The site had a problem (503)', true], ['fail_format', 'The site didn\'t offer the video', true],
   ];
   for (const [id] of cases) await s.post('/add', { url: yt(id) });
   const q = await waitFor(async () => {
@@ -270,14 +271,14 @@ test('a download that fails says why; YouTube\'s hiccups are retried by themselv
   }
   const log = await s.log();
   assert.ok(log.some(l => /couldn't download .*\(Unavailable\)/.test(l)), 'failing for good is logged');
-  assert.ok(!log.some(l => /couldn't download .*\((Blocked|YouTube)/.test(l)), 'the hiccups aren\'t: they\'ll try again');
+  assert.ok(!log.some(l => /couldn't download .*\((Blocked|The site)/.test(l)), 'the hiccups aren\'t: they\'ll try again');
   const perm = q.find(x => x.url === yt('fail_perm01'));
   await s.post('/retry', { id: perm.id });
   assert.ok((await s.log()).some(l => /^Alice: retried "/.test(l)));
   await waitFor(() => inQueue(s, x => x.id === perm.id && x.status === 'failed'), 5000, 'failing again');
 });
 
-test('YouTube pushing back (rate limit or bot check) pauses downloads for the whole room; then one song at a time tries, taking turns, until one works and the rest follow', async () => {
+test('YouTube pushing back (rate limit or bot check) pauses downloads for the whole room; then one song at a time tries, taking turns, until a few have worked', async () => {
   const s = await servers({ config: { downloadsAtOnce: 3 }, initial: playing, env: { COUCHWAVE_TIME_SCALE: '0.01' } });
   const blocked = path.join(s.dir, 'youtube-pushes-back'), PAUSE = 60 * 1000 * 0.01, songs = ['slow_push01', 'slow_push02', 'slow_push03'];
   const tries = () => { try { return fs.readFileSync(path.join(s.dir, 'download-tries.log'), 'utf8').trim().split('\n').map(l => l.split('\t')).map(([id, t]) => ({ id, t: +t })); } catch { return []; } };
@@ -285,21 +286,21 @@ test('YouTube pushing back (rate limit or bot check) pauses downloads for the wh
   for (const id of songs) await s.post('/add', { url: yt(id) });
   await waitFor(() => tries().length >= 3, 8000, 'all three to try (together: each takes a moment)');
   const q = await waitFor(async () => { const q = (await s.state()).queue; return q.every(x => x.error) && q.some(x => x.status === 'failed') && q; }, 8000, 'all three to fail');
-  assert.deepEqual(q.map(x => x.error), songs.map(() => 'YouTube rate limit'));
+  assert.deepEqual(q.map(x => x.error), songs.map(() => 'Rate limit'));
   assert.ok(q.filter(x => x.status === 'failed').every(x => x.retrying && x.retryIn >= 0), 'the page is told when each tries again');
-  assert.ok((await s.log()).includes('server: YouTube asked Couchwave to slow down (YouTube rate limit), so downloads wait a minute, then go one at a time until one works'), 'Activity says why');
+  assert.ok((await s.log()).includes('server: the video site asked Couchwave to slow down (rate limit), so downloads wait a minute, then go one at a time until a few have worked'), 'Activity says why');
   fs.writeFileSync(blocked, 'bot');
   await waitFor(() => tries().length >= 5, 12000, 'two more tries');
   const t = tries();
   assert.deepEqual(t.slice(3, 5).map(x => x.id), ['slow_push01', 'slow_push02'], 'after each pause, one song tries, taking turns');
   assert.ok(t[3].t - t[2].t >= PAUSE * 0.9 && t[4].t - t[3].t >= PAUSE * 1.8, `the pause doubles each time: ${t.map(x => x.t - t[0].t)}`);
-  await waitFor(async () => (await s.state()).queue.some(x => x.error === 'YouTube bot check'), 12000, 'a try that met the bot check');
+  await waitFor(async () => (await s.state()).queue.some(x => x.error === 'Bot check'), 12000, 'a try that met the bot check');
   fs.rmSync(blocked);
   const unblocked = tries().length;
   await waitFor(async () => (await s.state()).queue.every(x => x.status === 'ready'), 12000, 'all three to download once one works');
   const after = tries().slice(unblocked);
   assert.ok(after[1].t - after[0].t >= 40, `on its own: the others start once it has worked (${after.map(x => x.t - after[0].t)})`);
-  assert.ok((await s.log()).includes('server: downloads are back to normal: YouTube is answering again'), 'and Activity says when it\'s over');
+  assert.ok((await s.log()).includes('server: downloads are back to normal: the video site is answering again'), 'and Activity says when it\'s over');
 });
 
 test('YouTube saying the video is unavailable because it limits everything for a while: counted as a rate limit, and tried again', async () => {
@@ -307,8 +308,8 @@ test('YouTube saying the video is unavailable because it limits everything for a
   fs.writeFileSync(path.join(s.dir, 'youtube-pushes-back'), 'session');
   await s.post('/add', { url: yt('okay_00000d') });
   const q = await waitFor(() => inQueue(s, q => q.status === 'failed'), 5000, 'it to fail');
-  assert.deepEqual([q.error, q.retrying], ['YouTube rate limit', true]);
-  assert.ok((await s.log()).some(l => l.startsWith('server: YouTube asked Couchwave to slow down (YouTube rate limit)')));
+  assert.deepEqual([q.error, q.retrying], ['Rate limit', true]);
+  assert.ok((await s.log()).some(l => l.startsWith('server: the video site asked Couchwave to slow down (rate limit)')));
 });
 
 test('longer than maxVideoHours (3 by default, any number of hours in config.json): taken out before downloading, and Activity says why', async () => {

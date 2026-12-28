@@ -169,6 +169,10 @@ header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify
 
 /* ---------- Add form ---------- */
 #addForm { display: flex; gap: 8px; }
+#uploading { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; font-size: 14px; }
+#uploading[hidden], #fileBtn[hidden] { display: none; }
+#uploadText { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.copy.noLink { visibility: hidden; }
 #url.invite:placeholder-shown, #url.hello:placeholder-shown {
   background: linear-gradient(105deg, transparent 35%, color-mix(in srgb, var(--accent) 28%, transparent) 45%, color-mix(in srgb, var(--accent2) 28%, transparent) 55%, transparent 65%) var(--surface2) no-repeat;
   background-size: 300% 100%; animation: invite 2.8s ease-in-out infinite;
@@ -266,12 +270,20 @@ input[type=range]:hover::-webkit-slider-thumb { transform: scale(1.2); }
 .qsong { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; }
 .qthumb { position: relative; flex: none; width: 80px; aspect-ratio: 16 / 9; border-radius: 6px; overflow: hidden; background: color-mix(in srgb, var(--muted) 14%, transparent); }
 .qthumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
-/* A music note stands in for the picture until YouTube's has loaded, and stays if it never does. */
+/* A music note stands in for the picture until the video's has loaded, and stays if it never does. */
 .qthumb > svg, #history a > svg { position: absolute; inset: 0; margin: auto; width: 40%; height: 40%; color: var(--muted); opacity: .5; }
 .thumb { position: relative; opacity: 0; transition: opacity .2s; }
 .thumb.loaded { opacity: 1; }
 .qlen { position: absolute; right: 3px; bottom: 3px; padding: 0 4px; border-radius: 3px; background: rgba(0, 0, 0, .75); color: #fff; font-size: 10px; font-weight: 600; line-height: 15px; font-variant-numeric: tabular-nums; }
 .qtitle { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 500; }
+.qinfo { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; margin-top: 2px; }
+.qinfo .qeta, .qinfo .qerr { margin-top: 0; }
+.from { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 400; color: var(--muted); white-space: nowrap; }
+.from svg { width: 13px; height: 13px; flex: none; }
+.from[data-from="site-main"] svg { color: #f00; }
+.from[data-from="site-soundcloud"] svg { color: #f50; }
+.from[data-from="site-twitch"] svg { color: #9146ff; }
+.from[data-from="site-bandcamp"] svg { color: #1da0c3; }
 .qeta svg { width: 12px; height: 12px; flex: none; }
 .qtotal svg { width: 13px; height: 13px; }
 .qtotal[hidden] { display: none; }
@@ -441,6 +453,12 @@ body.fs #chat, body.fs #log { flex: 1 1 0; height: auto; }
 .find-card:focus { outline: none; }
 #findForm { display: flex; gap: 8px; margin-bottom: 14px; }
 #findForm input { flex: 1; min-width: 0; }
+#findSites { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+#findSites button { display: inline-flex; align-items: center; gap: 5px; padding: 7px 9px; border-radius: 99px; font-size: 13px; }
+#findSites svg { width: 16px; height: 16px; margin: 0; }
+#findSites [data-site="main"] svg { color: #f00; }
+#findSites [data-site="soundcloud"] svg { color: #f50; }
+#findSites button[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, var(--surface2)); }
 .find-card.finding #findTitle, .find-card.finding .find-btns { display: none; }
 .find-card.finding #findList { margin: 0; }
 .find-wait { display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 18px 8px; color: var(--soft); text-align: center; overflow-wrap: anywhere; }

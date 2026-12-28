@@ -71,7 +71,7 @@ async function pollOnce() {
   $('nowChannel').hidden = !(s.current && s.current.channel);
   $('nowBy').innerHTML = s.current ? `added by ${avatar(s.current.by)} ${esc(s.current.by)}` : '';
   nowUrl = s.current ? s.current.url : '';
-  $('copyBtn').hidden = !nowUrl;
+  $('copyBtn').hidden = !nowUrl || isFile(nowUrl);
 
   $('queueCount').textContent = s.queue.length;
   $('url').classList.toggle('invite', !s.current && !s.queue.length);
@@ -85,17 +85,17 @@ async function pollOnce() {
   const queueRow = (q, i) => `
     <li data-id="${q.id}">
       <span class="num">${i + 1}</span>
-      <button class="ghost copy" data-url="${esc(q.url)}" title="Copy the YouTube link" aria-label="Copy the YouTube link">${icon('copy')}</button>
+      <button class="ghost copy${isFile(q.url) ? ' noLink' : ''}" data-url="${esc(q.url)}" title="Copy the video link" aria-label="Copy the video link">${icon('copy')}</button>
       <span class="qsong">
         <span class="qthumb">${icon('music')}${ytThumb(q.url) ? `<img class="thumb" src="${esc(ytThumbSmall(q.url))}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}${q.duration > 0 ? `<span class="qlen" title="How long it is">${fmt(q.duration)}</span>` : ''}</span>
-        <span class="qtitle">${esc(q.title)}${byChannel(q)}${q.status === 'failed' && q.error ? `<small class="qerr">${esc(q.error)}</small>`
-          : times.starts[i] ? `<small class="qeta" title="When it should start, if nothing is skipped">${icon('clock')}~${hhmm(times.starts[i])}</small>` : ''}</span>
+        <span class="qtitle">${esc(q.title)}${byChannel(q)}<span class="qinfo">${cameFrom(q.url)}${q.status === 'failed' && q.error ? `<small class="qerr">${esc(q.error)}</small>`
+          : times.starts[i] ? `<small class="qeta" title="When it should start, if nothing is skipped">${icon('clock')}~${hhmm(times.starts[i])}</small>` : ''}</span></span>
       </span>
       <span class="by">${avatar(q.by)} ${esc(q.by)}</span>
       ${q.held ? '<span class="badge failed" title="Downloads are paused: the computer running Couchwave is nearly out of disk space">Disk full</span>'
-        : q.status === 'failed' && q.retrying && retriesLater(q) ? `<span class="badge waiting" title="YouTube asked Couchwave to slow down, so it tries again at ${hhmm(q.retryAt)}">Retry at ${hhmm(q.retryAt)}</span>`
+        : q.status === 'failed' && q.retrying && retriesLater(q) ? `<span class="badge waiting" title="The video site asked Couchwave to slow down, so it tries again at ${hhmm(q.retryAt)}">Retry at ${hhmm(q.retryAt)}</span>`
         : q.status === 'failed' && q.retrying ? '<span class="badge downloading" title="Trying again in a moment">Retrying</span>'
-        : `<span class="badge ${esc(q.status)}">${QUEUE_BADGE[q.status] || esc(q.status)}</span>`}
+        : `<span class="badge ${esc(q.status)}"${q.status === 'downloading' ? ' data-far' : ''}>${QUEUE_BADGE[q.status] || esc(q.status)}</span>`}
       ${q.status === 'failed' && !q.retrying ? `<button class="ghost retry" title="Try downloading again" aria-label="Try downloading again">${icon('retry')}</button>` : ''}
       ${delButton(q, s)}
     </li>`;
@@ -103,6 +103,7 @@ async function pollOnce() {
     drawList($('queue'), s.queue.length ? s.queue.map(queueRow) : ['<li class="empty">Queue is empty — add something!</li>']);
     lastQueueKey = queueKey;
   }
+  drawProgress(s.progress);
 
   if (s.log) {
     const key = l => `${l.t}|${l.by}|${l.text}`, fresh = logKeys ? s.log.filter(l => !logKeys.has(key(l)) && l.by !== myName) : [];
@@ -116,12 +117,14 @@ async function pollOnce() {
   if (s.history) { historyList = s.history; historyRev = s.historyRev; }
   gifs = s.gifs || null;
   $('gifBtn').hidden = !gifs;
+  uploadMB = s.uploadMB || 0;
+  $('fileBtn').hidden = !uploadMB;
   if (s.version && $('version').textContent !== `v${s.version}`) $('version').textContent = `v${s.version}`;
   if (s.history || recolor) drawHistory();
 
   $('userCount').textContent = s.users.length;
   const usersHtml = s.users.map(u => `<li>${avatar(u)} ${nameTag(u)}</li>`).join('')
-    + (s.dj ? `<li class="djOn" title="The DJ is on: when the queue runs out, it plays something like what you've been asking for. Type !dj off in the chat to stop it.">${avatar(DJ_NAME)} <span class="nm">DJ</span></li>` : '');
+    + (s.dj ? `<li class="djOn" title="The DJ is on: when the queue runs out, it plays something like the YouTube videos you've been asking for. Type !dj off in the chat to stop it.">${avatar(DJ_NAME)} <span class="nm">DJ</span></li>` : '');
   if (usersHtml !== lastUsers) { $('users').innerHTML = usersHtml; lastUsers = usersHtml; }
   drawSkip(s);
 
@@ -215,6 +218,7 @@ function listen() {
   events = new EventSource('/events');
   events.onmessage = () => poll();
   events.addEventListener('react', e => { try { showReactions([JSON.parse(e.data)]); } catch {} });
+  events.addEventListener('progress', e => { try { drawProgress(JSON.parse(e.data)); } catch {} });
   events.onerror = () => { if (events?.readyState !== EventSource.CLOSED) return; events = null; setTimeout(() => { if (joined) listen(); }, 5000); };
 }
 const live = () => events && events.readyState === EventSource.OPEN;
@@ -226,7 +230,7 @@ setInterval(() => { if (!live() || Date.now() - lastPoll > 10000) poll(); }, 200
 
 // ---------- Buttons and forms ----------
 const ACTIONS = {
-  add, join, logout, sendChat, skip, toggleAudioOnly, toggleChat, toggleChatMute, toggleColorPop, toggleEmoji, toggleGifs,
+  add, pickFile, cancelUpload, join, logout, sendChat, skip, toggleAudioOnly, toggleChat, toggleChatMute, toggleColorPop, toggleEmoji, toggleGifs,
   toggleFs, toggleMute, togglePause, toggleReactPop, toggleThemePop, pickLook, pickMode, unmute, showChatTab, showLogTab,
   togglePw: (e, el) => togglePw(el),
   copyNow: (e, el) => copyLink(nowUrl, el),

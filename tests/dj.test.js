@@ -116,7 +116,7 @@ describe('the DJ', { concurrency: AT_ONCE }, () => {
     const s = await start({ here: {}, history: ['rate_000001', 'rate_000002', 'rate_000003'].map(id => ({ url: yt(id), title: `Song ${id}`, by: 'Alice', t: Date.now() })) });
     const mixes = () => { try { return fs.readFileSync(path.join(s.dir, 'mix-requests.log'), 'utf8').trim().split('\n').length; } catch { return 0; } };
     await say(s, 'Alice', '!dj on');
-    await waitFor(async () => (await s.log()).some(l => l.startsWith('server: YouTube asked Couchwave to slow down')), 8000, 'YouTube to push back');
+    await waitFor(async () => (await s.log()).some(l => l.startsWith('server: the video site asked Couchwave to slow down')), 8000, 'YouTube to push back');
     await sleep(secs(35));
     assert.equal(mixes(), 1, 'it asked once, and not again during the pause');
     assert.ok(!(await s.state()).chat.some(m => /run out/.test(m.text)), 'it hasn\'t run out: it couldn\'t ask');
@@ -161,7 +161,7 @@ describe('the DJ', { concurrency: AT_ONCE }, () => {
     await sleep(CHECKS);
     assert.equal(asked(), '', 'nothing asked about the song still waiting');
     assert.equal((await djSongs(s)).length, 0);
-    assert.equal((await s.state()).chat.filter(m => m.by === 'DJ' && /Nothing to go on yet: add a song/.test(m.text)).length, 1, 'asked for a song, once');
+    assert.equal((await s.state()).chat.filter(m => m.by === 'DJ' && /Nothing to go on yet: I only work with YouTube videos/.test(m.text)).length, 1, 'asked for a song, once');
     await s.post('/skip', { id: 1 }, { as: 'Bob' });
     await s.post('/skip', { id: 1 }, { as: 'Alice' });
     await waitFor(async () => (await s.log()).some(l => /^DJ: added .* from Bob\)$/.test(l)), 12000, 'the DJ to go on Bob\'s song once it plays');
@@ -240,6 +240,15 @@ describe('the DJ', { concurrency: AT_ONCE }, () => {
     const picks = (await s.log()).filter(l => l.startsWith('DJ: added'));
     assert.ok(picks.every(l => / \(like (".+"|a song), from Cara\)$/.test(l)), 'every pick is like Cara\'s song, never its own:\n' + picks.join('\n'));
     assert.equal((await s.state()).chat.filter(m => /no Mix for the other videos/.test(m.text)).length, 1, 'said once');
+  });
+
+  test('only songs from other sites or files to go on: it says it needs one from YouTube, and asks for nothing', async () => {
+    const at = Date.now();
+    const s = await start({ here: {}, history: [{ url: 'https://soundcloud.com/band/whole-song', title: 'A whole song', by: 'Bob', t: at }, { url: 'upload:0123456789abcdef01234567', title: 'My clip', by: 'Bob', t: at }] });
+    await say(s, 'Bob', '!dj on');
+    await waitFor(async () => (await s.state()).chat.some(m => m.by === 'DJ' && /I only work with YouTube videos/.test(m.text)), 8000, 'the DJ to say so');
+    assert.ok((await s.state()).chat.some(m => m.by === 'DJ' && /DJ on!.*like the YouTube videos/.test(m.text)), 'and when it\'s turned on');
+    assert.ok(!fs.existsSync(path.join(s.dir, 'mix-requests.log')));
   });
 
   test('a song of its own that can never be downloaded: the DJ drops it, so it doesn\'t sit in the queue, and doesn\'t pick it again', async () => {

@@ -166,7 +166,7 @@ test('the queue is only sent when it isn\'t the one the page has: after a new so
   assert.equal(await news(), undefined, 'just once');
   await q.post('/add', { url: yt('okay_000001') });
   assert.equal((await news()).length, 2);
-  const later = await start({ initial: { queue: [song(2, 'Song B', 'Alice', { status: 'failed', error: 'YouTube bot check', tries: 1, retryAt: Date.now() + 600000, file: undefined })] } });
+  const later = await start({ initial: { queue: [song(2, 'Song B', 'Alice', { status: 'failed', error: 'Bot check', tries: 1, retryAt: Date.now() + 600000, file: undefined })] } });
   const waiting = await later.state();
   assert.ok(waiting.queue[0].retryIn > 500, 'a song waiting to try again says how long');
   await sleep(1100);

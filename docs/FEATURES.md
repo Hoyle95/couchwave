@@ -9,9 +9,16 @@
 
 **The queue**
 
-- **Add songs** by pasting a YouTube link (share links and Shorts too), or type a name and pick from up to 5 results.
-  Not what you wanted? Change the search and try again right there.
+- **Add songs** by pasting a video link (share links and short videos too), or type a name and pick from up to 5 results.
+  Not what you wanted? Change the search and try again right there, or pick another site to search: YouTube (used unless
+  you pick), SoundCloud, Dailymotion or the Internet Archive. SoundCloud's 30-second previews are left out.
   Playlists can go in whole (up to 100 songs) or as just the one song.
+- **Links from other sites**: Dailymotion, Twitch clips and past streams, Streamable, SoundCloud, Bandcamp tracks and the
+  Internet Archive, one at a time. Sound on its own plays with a black picture.
+- **Files from your own device**: the button beside the search box adds a video or sound file, up to 2 GB
+  (a [setting](INSTALL.md#settings)) and 10 waiting per person. Couchwave converts what browsers can't play, which
+  can take a while on a small computer, removes details like where it was filmed, and deletes the file once it has played.
+  If the connection drops or a phone locks while a file is being sent, it carries on afterwards, for up to 15 minutes.
 - **People take turns**, so one big playlist doesn't hold everyone else up. The queue holds up to 500 songs, 300 of them from one person.
 - **What's coming up**: each song's picture, length, channel and rough start time, and when the queue ends.
 - **What can't go in**: songs already queued or playing, livestreams and premieres, and links to someone's own lists
@@ -20,9 +27,16 @@
   away. How many votes it takes is a [setting](INSTALL.md#settings).
 - **Undo**: put back one of your own songs from Activity within 10 minutes. Songs voted out stay out.
 - **History** of the last 100 songs: who asked and when, a copy link, and a + to queue it again.
-- **Failed downloads** say why (unavailable, private, age-restricted, members only…) and have a retry button. YouTube's
-  hiccups and stalled downloads are retried by themselves. If YouTube pushes back (a bot check or rate limit),
-  downloads and searches pause for everyone, and the queue shows when each song tries again.
+- **Where each song is from**, with the site's logo, in the queue and the history.
+- **How far each download is**, as a percentage, also while a file is being converted.
+- **Failed downloads** say why (unavailable, private, age-restricted, members only…) and have a retry button. The site's
+  hiccups and stalled downloads are retried by themselves. If a site pushes back (a bot check or rate limit),
+  its downloads and searches pause for everyone, the queue shows when each song tries again, and other sites carry on. Afterwards its songs
+  come one at a time until three have worked, and it waits longer if the site pushes back again within an hour.
+- **Careful not to get you blocked**: the same search within 15 minutes isn't sent again, each site gets at most 40 searches
+  a minute and 300 an hour, and downloads start a couple of seconds apart. After 200 downloads from one site in an hour,
+  only the next two songs in the queue download (300 at the very most) until it's had a rest. A restart doesn't reset this, but it
+  shortens a site's pause to a minute, for when you've just turned off a VPN.
 - **A DJ** that keeps the music going with songs like yours (see [below](#chat-commands-and-the-dj)).
 
 **Watching**
@@ -48,7 +62,7 @@
 - **Your own nickname**, with its own password, emoji and colour. Use it on as many devices as you like; logging out
   only logs out that one. A login lasts a year from when you last used it.
 - **No impostors or floods**: wrong passwords are limited, a new nickname can't look like one that's taken (like
-  "Alice" in Cyrillic letters), and everything has a speed limit (30 songs and 10 searches a minute each, for example).
+  "Alice" in Cyrillic letters), and everything has a speed limit (30 songs a minute each and 10 searches of each site, for example).
 
 **Hosting**
 
@@ -62,11 +76,11 @@
 - **Always the latest page**: after an update, open tabs load the new one by themselves at the next song.
 - **Locked down**:
   - Browsers run only Couchwave's own scripts, and other sites can't embed it or act as a logged-in user.
-  - YouTube isn't told your room's address. Browsers do load song pictures from YouTube (and GIFs from KLIPY), so those
+  - Video sites aren't told your room's address. Browsers do load song pictures from the main one (and GIFs from KLIPY), so those
     see their IP address.
   - Over `https://`, browsers are told to always use it. The log warns you if friends reach it over plain http from the
     internet.
-  - yt-dlp can only read YouTube, and a request that takes over 15 seconds is closed.
+  - yt-dlp can only read a fixed list of video sites, ffmpeg can't follow links inside an added file, and a request that takes over 15 seconds is closed.
   - On Linux and Mac, only the user running Couchwave can read `config.json` and `data/`.
 
 ## Server commands
@@ -96,22 +110,24 @@ Anyone can type these in the chat:
 
 | Command | What it does |
 |---|---|
-| `!dj on` | Turns the DJ on: it keeps up to 10 songs queued, like the ones people have asked for. |
+| `!dj on` | Turns the DJ on: it keeps up to 10 songs queued, like the YouTube ones people have asked for. |
 | `!dj off` | Turns it off. What it already queued stays. |
 | `!dj` | Says whether the DJ is on. |
 
 The DJ:
 
 - **Is off until someone turns it on**, and remembers across restarts.
+- **Only works with YouTube videos**: songs from other sites and files people add play as usual, but it can't find more
+  like them.
 - **Picks** from YouTube's Mix of songs people asked for, once they've played. It prefers other artists, only picks
   songs between 1 and 10 minutes long (a [setting](INSTALL.md#settings)), and skips repeats and anything it added in the last hour.
 - **Learns from 👍** on its songs in the history: it only builds on its own picks if someone likes them. Likes are
   private.
-- **Goes easy on YouTube**: at most one Mix every 10 seconds and 60 an hour, and none while YouTube is
+- **Goes easy on YouTube**: at most one Mix every 10 seconds and 60 an hour, and none while it's
   pushing back.
 - **Rests when nobody is there**: after half an hour with Couchwave closed everywhere, until someone is back.
 - **Queues its songs after everyone else's**, as "DJ" 🎧. They can be voted out like any song.
-- **Only plays music**: YouTube has no Mix for other videos. With nothing to go on, it says so once in the
+- **Only plays music**: there's no Mix for other videos. With nothing to go on, it says so once in the
   chat and waits.
 
 ## For developers
@@ -122,7 +138,8 @@ The DJ:
 | `lib/start.js` | Starts the server: settings, the saved room, the DJ, upkeep, then the web server. |
 | `lib/room.js` | The room's state (queue, what's playing, history, chat, Activity, votes, who's here), saving it, and telling pages about changes. |
 | `lib/songs.js` | Adding songs (links, playlists, searches), queue order, removing and votes to remove. |
-| `lib/downloads.js` | Reading YouTube with yt-dlp, downloading, loudness, retries, YouTube's pushback and disk space. |
+| `lib/sites.js`, `lib/uploads.js` | Which sites links can come from, and files people add. |
+| `lib/downloads.js` | Reading videos' details with yt-dlp, downloading, converting, loudness, retries, the site's pushback and disk space. |
 | `lib/playback.js` | Playing the next song, votes to skip, and the every-second tick. |
 | `lib/presence.js` | Who's here, joining and leaving. |
 | `lib/routes.js` | Everything pages ask for, logging in, and the web server. |
@@ -133,7 +150,7 @@ The DJ:
 | `lib/admin.js`, `lib/commands.js` | The commands above, and how a running server answers them. |
 | `lib/upkeep.js` | Checking the tools, updating yt-dlp, the new-version check and daily backups. |
 | `lib/update.js` | `--update`: download, checksum, trial run, putting files in place, and going back. |
-| `lib/common.js`, `lib/tools.js` | Shared basics (folders, safe saving, times, YouTube links), and running yt-dlp, ffmpeg and ffprobe. |
+| `lib/common.js`, `lib/tools.js` | Shared basics (folders, safe saving, times, video links), and running yt-dlp, ffmpeg and ffprobe. |
 | `lib/dj.js` | The DJ. It only uses what `lib/start.js` hands it. |
 | `public/` | What browsers load: `index.html`, `css/style.css` (the Legacy theme) and `css/cinema.css` and `css/modern.css` (the other two, each on top of it), `js/`, `fonts/` and `icons/`. |
 | `public/js/core.js` | The page's shared basics: helpers, names, profile pictures, and drawing lists. |

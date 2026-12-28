@@ -34,6 +34,14 @@ if (args.includes('--flat-playlist')) {
   let rows = 0;
   const row = (id, duration, title, playlist = 'NA', live = 'NA') => { if (rows++ < max) console.log(text([id, duration, id.startsWith('noch') ? '' : `Channel ${id}`, live, title, playlist].join('\t'))); };
   const q = target.replace(/^ytsearch\d*:/, '');
+  if (target.startsWith('scsearch')) {
+    const sc = (id, len, title, link) => console.log(text([id, len, 'Some Band', 'NA', title, 'NA', link].join('\t')));
+    sc('1', '30.0', 'Only a preview', 'https://soundcloud.com/band/preview');
+    sc('2', '200.5', 'A whole song', 'https://soundcloud.com/band/whole-song');
+    sc('3', '210', 'Not from there', 'http://192.168.1.1/x');
+    if (/endless/.test(target)) { for (let i = 1; i <= 4; i++) sc(`e${i}`, '180', `Endless ${i}`, `https://soundcloud.com/band/endless-${i}`); setTimeout(() => {}, 20000); return; }
+    process.exit(0);
+  }
   setTimeout(() => {
     const mix = /[?&]list=RD([\w-]{11})/.exec(target);
     if (mix) fs.appendFileSync('mix-requests.log', `${mix[1]}\t${Date.now()}\n`);
@@ -107,8 +115,13 @@ if (args.includes('--flat-playlist')) {
     setTimeout(() => process.exit(1), 20000);
     return;
   }
+  if (/\/hugefile/.test(target)) { fs.writeFileSync(part, Buffer.alloc(3 * 1024 * 1024)); setTimeout(() => process.exit(1), 20000); return; }
+  const says = fs.existsSync('site-says.json') && Object.entries(JSON.parse(fs.readFileSync('site-says.json', 'utf8'))).find(([end]) => target.endsWith(end));
+  if (says) { fs.appendFileSync('download-tries.log', `${says[0]}\n`); fs.rmSync(part, { force: true }); console.error(`ERROR: ${says[1]}`); process.exit(1); }
   const growing = id.startsWith('slow_') && setInterval(() => { try { fs.appendFileSync(part, Buffer.alloc(1024)); } catch {} }, 100);
+  if (id.startsWith('slow_')) console.log('~50 100 h264 none');
   const finish = () => {
+    if (id.startsWith('slow_')) console.log('~100 100 h264 none\n~5 10 none mp4a');
     clearInterval(growing);
     fs.rmSync(part, { force: true });
     fs.appendFileSync('download-tries.log', `${id}\t${Date.now()}\n`);
@@ -121,7 +134,8 @@ if (args.includes('--flat-playlist')) {
     if (id.startsWith('fail_age')) { console.error(`ERROR: [youtube] ${id}: Sign in to confirm your age. This video may be inappropriate for some users.`); process.exit(1); }
     if (id.startsWith('fail_priv')) { console.error(`ERROR: [youtube] ${id}: Private video. Sign in if you've been granted access to this video`); process.exit(1); }
     if (id.startsWith('fail_memb')) { console.error(`ERROR: [youtube] ${id}: Join this channel to get access to members-only content like this video, and other exclusive perks.`); process.exit(1); }
-    if (fs.existsSync('youtube-pushes-back')) {
+    if (/soundcloud/.test(target) && fs.existsSync('soundcloud-pushes-back')) { console.error('ERROR: [soundcloud] 1: Unable to download JSON metadata: HTTP Error 429: Too Many Requests'); process.exit(1); }
+    if (idOf(target) !== 'unknownid00' && fs.existsSync('youtube-pushes-back')) {
       console.error(fs.readFileSync('youtube-pushes-back', 'utf8') === 'rate' ? 'ERROR: unable to download video data: HTTP Error 429: Too Many Requests'
         : fs.readFileSync('youtube-pushes-back', 'utf8') === 'session' ? `ERROR: [youtube] ${id}: Video unavailable. This content isn't available, try again later. Your account has been rate-limited by YouTube for up to an hour.`
         : `ERROR: [youtube] ${id}: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication.`);
@@ -133,7 +147,7 @@ if (args.includes('--flat-playlist')) {
     if (args.includes('--break-match-filters') && max && typeof duration === 'number' && duration > +max[1]) process.exit(101);
     fs.writeFileSync(out, Buffer.alloc(64 * 1024, 7));
     const channel = id.startsWith('noch') ? '' : id.startsWith('uni_') ? 'Chaîne Café' : id.startsWith('topi') ? 'Some Artist - Topic' : `Channel ${id}`;
-    console.log(text(`${duration}\t${channel}\t${id.startsWith('uni_') ? 'Café – Déjà Vu 🎵' : id.startsWith('tab_') ? 'Left\tRight' : `Song ${id}`}`));
+    console.log(text(`${duration}\t${channel}\t${id.startsWith('uni_') ? 'Café – Déjà Vu 🎵' : id.startsWith('tab_') ? 'Left\tRight' : id.startsWith('two_lines') ? 'First line\n2nd line' : `Song ${id}`}`));
     process.exit(0);
   };
   setTimeout(finish, id.startsWith('slow_') ? 1500 : 50);

@@ -1,6 +1,6 @@
 # Working on Couchwave
 
-Couchwave is a self-hosted "watch YouTube together" server for small groups of friends. It runs on Node.js
+Couchwave is a self-hosted "watch videos together" server for small groups of friends. It runs on Node.js
 with yt-dlp and ffmpeg, and has no npm packages and no database: keep it that way. What's where in the code is
 in [docs/FEATURES.md](docs/FEATURES.md#for-developers); how people install and run it is in
 [docs/INSTALL.md](docs/INSTALL.md).
@@ -55,7 +55,7 @@ in [docs/FEATURES.md](docs/FEATURES.md#for-developers); how people install and r
 - A test that fails only under load is usually measuring the wrong thing: fix what it measures rather than
   just raising a time limit. (On a busy PC the whole test browser can pause for seconds: `waitFor` in
   `tests/helpers.js` doesn't count that time, so it isn't the cause.)
-- Avoid real YouTube in tests and checks: YouTube answers bursts of requests with bot checks. When a real run is
+- Avoid real video sites in tests and checks: they answer bursts of requests with bot checks. When a real run is
   needed, keep it tiny and stop it as soon as the answer is known.
 
 ## Changing a Couchwave that's running

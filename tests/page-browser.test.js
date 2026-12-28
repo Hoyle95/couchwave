@@ -236,7 +236,7 @@ describe('the page in a browser', { skip: missing || false, concurrency: AT_ONCE
     assert.equal((await s.state()).queue.length, 0, 'nothing added');
     await page.type('#url', 'https://example.com/video');
     await page.submit('#addForm');
-    await page.waitFor(`[...document.querySelectorAll('#notices .notice')].some(n => n.textContent === 'Not a YouTube link')`, 3000, 'the page to say why');
+    await page.waitFor(`[...document.querySelectorAll('#notices .notice')].some(n => n.textContent === 'Couchwave can\\'t play that link. Try one from another site, or add the video as a file')`, 3000, 'the page to say why');
     assert.equal(await page.eval(`document.getElementById('notices').getAttribute('aria-live')`), 'assertive', 'read out by screen readers');
     const cleared = () => page.eval(`(u => [u.value, document.activeElement === u])(document.getElementById('url'))`);
     assert.deepEqual(await cleared(), ['', true], 'cleared from the box, ready for a YouTube link');
@@ -248,7 +248,7 @@ describe('the page in a browser', { skip: missing || false, concurrency: AT_ONCE
     await page.waitFor(`!document.querySelector('#notices .notice')`, 8000, 'it to go by itself');
     await page.type('#url', 'https://www.youtube.com/watch?v=R8wM-EaYVd');
     await page.submit('#addForm');
-    await page.waitFor(`[...document.querySelectorAll('#notices .notice')].some(n => n.textContent === 'That link looks cut off. Copy the whole link from YouTube again')`, 3000, 'a cut-off link');
+    await page.waitFor(`[...document.querySelectorAll('#notices .notice')].some(n => n.textContent === 'That link looks cut off. Copy the whole link again')`, 3000, 'a cut-off link');
     assert.deepEqual(await cleared(), ['', true], 'a cut-off link is cleared too, ready to paste the whole one');
     await page.type('#url', yt('okay_000003') + '&list=WL&index=2');
     await page.submit('#addForm');
@@ -427,6 +427,91 @@ describe('the page in a browser', { skip: missing || false, concurrency: AT_ONCE
     noErrors(page);
   });
 
+  test('adding a file from this device: the button beside the search box, how far it is, then the queue; it has no link to copy or open', async () => {
+    const s = await start({ initial: { current: song(1, 'Playing now', 'Zed', { duration: 100000 }), queue: [] } });
+    const page = await open(s, 'Alice');
+    await page.waitFor(`!document.getElementById('fileBtn').hidden`, 5000, 'the button');
+    await page.eval(`sendFile(new File([new Uint8Array([0, 0, 0, 24]), 'ftypisom', new Uint8Array(700 * 1024)], 'My clip.mp4')), 0`);
+    assert.equal(await page.eval(`document.getElementById('uploading').hidden`), false);
+    await page.waitFor(`document.querySelector('#queue .qtitle')?.textContent.startsWith('My clip')`, 8000, 'it in the queue');
+    assert.deepEqual(await page.eval(`[document.getElementById('uploading').hidden, getComputedStyle(document.querySelector('#queue .copy')).visibility]`), [true, 'hidden']);
+  });
+
+  test('adding a file while the connection drops for over a minute: it says so, then carries on; cancelling while it waits stops it', async () => {
+    const s = await start({ initial: { current: song(1, 'Playing now', 'Zed', { duration: 100000 }), queue: [] } });
+    const page = await open(s, 'Alice');
+    await page.waitFor(`!document.getElementById('fileBtn').hidden`, 5000, 'the button');
+    await page.eval(`{ const real = fetch, later = setTimeout; window.cut = 9; window.waited = 0; window.said = '';
+      window.fetch = (u, o) => String(u).startsWith('/upload/part') && cut-- > 0 ? Promise.reject(new TypeError('offline')) : real(u, o);
+      window.setTimeout = (f, ms, ...a) => { if (upload && ms >= 1000 && ms <= 15000) { said ||= document.getElementById('uploadText').textContent; if (document.getElementById('uploadText').textContent.includes('waiting')) { waited += ms; if (cut < 1e6) ms = 20; } } return later(f, ms, ...a); };
+      window.clip = name => new File([new Uint8Array([0, 0, 0, 24]), 'ftypisom', new Uint8Array(1000)], name); sendFile(clip('Tunnel.mp4')); }0`);
+    await page.waitFor(`document.querySelector('#queue .qtitle')?.textContent.startsWith('Tunnel')`, 8000, 'it in the queue');
+    assert.ok(await page.eval('waited') > 60000, 'more than a minute without a connection');
+    assert.match(await page.eval('said'), /waiting for the connection/);
+    await page.eval(`cut = 1e9, sendFile(clip('Never.mp4')), 0`);
+    await page.waitFor(`document.getElementById('uploadText').textContent.includes('waiting')`, 3000, 'it to wait');
+    await page.waitFor(`waited >= 90000`, 9000, 'a longer wait');
+    await page.eval(`cancelUpload()`);
+    await page.waitFor(`!upload && document.getElementById('uploading').hidden`, 1000, 'it to stop at once');
+    assert.equal((await s.state()).queue.filter(q => q.title === 'Never').length, 0);
+  });
+
+  test('an error page from a proxy in front of Couchwave isn\'t shown as it is', async () => {
+    const s = await start({ initial: { current: song(1, 'Playing now', 'Zed', { duration: 100000 }), queue: [] } });
+    const page = await open(s, 'Alice');
+    assert.equal(await page.eval(`failText(new Response('<html><h1>502 Bad gateway</h1></html>', { status: 502, headers: { 'Content-Type': 'text/html; charset=UTF-8' } }))`), 'Something went wrong. Try again in a moment');
+    assert.equal(await page.eval(`failText(new Response('Paste a video link', { status: 400 }))`), 'Paste a video link');
+  });
+
+  test('how far a download or conversion is shows on its badge, without the queue being sent again', async () => {
+    const s = await start({ initial: { current: song(1, 'Playing now', 'Zed', { duration: 100000 }), queue: [] } });
+    const page = await open(s, 'Alice');
+    const badge = () => page.eval(`document.querySelector('#queue .badge')?.textContent`);
+    await s.post('/add', { url: yt('slow_000001') });
+    const rev = (await waitFor(async () => { const x = await s.state(); return x.queue[0]?.status === 'downloading' && x; }, 5000, 'it to start')).queueRev;
+    await waitFor(async () => (await badge()) === 'Downloading 45%', 5000, 'how far it is');
+    const now = await s.state();
+    assert.deepEqual([now.queueRev, now.progress[now.queue[0].id]], [rev, { p: 45 }]);
+    await waitFor(async () => (await badge()) === 'Ready', 8000, 'it to be ready');
+    await page.eval(`sendFile(new File([new Uint8Array([0, 0, 0, 24]), 'ftypisomslow convert'], 'Mine.mp4')), 0`);
+    await waitFor(() => page.eval(`[...document.querySelectorAll('#queue .badge')].some(b => b.textContent === 'Converting 50%')`), 8000, 'the conversion');
+    noErrors(page);
+  });
+
+  test('the queue and history say where each song is from, with its logo', async () => {
+    const urls = [yt('okay_000001'), 'https://soundcloud.com/band/one', 'https://www.dailymotion.com/video/x1', 'https://clips.twitch.tv/Abc', 'https://streamable.com/ab12', 'https://band.bandcamp.com/track/one', 'https://archive.org/details/Film_1', 'upload:0123456789abcdef01234567'];
+    const names = ['YouTube', 'SoundCloud', 'Dailymotion', 'Twitch', 'Streamable', 'Bandcamp', 'Internet Archive', 'Uploaded by user'];
+    const s = await start({ initial: { current: song(1, 'Playing now', 'Zed', { duration: 100000 }), queue: urls.map((url, i) => song(i + 2, `Song ${i}`, 'Alice', { url })), history: urls.map((url, i) => ({ url, title: `Old ${i}`, by: 'Bob', t: Date.now() - i * 1000, duration: 100 })) } });
+    const page = await open(s, 'Alice');
+    for (const list of ['queue', 'history']) {
+      await page.waitFor(`document.querySelectorAll('#${list} .from').length === 8`, 5000, list);
+      assert.deepEqual(await page.eval(`[...document.querySelectorAll('#${list} .from')].map(f => f.textContent)`), names);
+      assert.ok(await page.eval(`[...document.querySelectorAll('#${list} .from use')].every(u => document.querySelector(u.getAttribute('href')))`), 'every logo exists');
+    }
+    noErrors(page);
+  });
+
+  test('the search pop-up starts on YouTube; picking another site searches it for the same words, and what\'s picked there goes in the queue; it\'s back on YouTube next time', async () => {
+    const s = await start({ initial: { current: song(1, 'Playing now', 'Zed', { duration: 100000 }), queue: [] } });
+    const page = await open(s, 'Alice');
+    const site = () => page.eval(`[...document.querySelectorAll('#findSites [aria-pressed="true"]')].map(b => b.textContent).join()`);
+    await page.type('#url', 'some words');
+    await page.submit('#addForm');
+    await page.waitFor(`document.querySelectorAll('#findList .find').length === 2`, 8000, 'results');
+    assert.equal(await site(), 'YouTube');
+    const waiting = site => page.eval(`document.querySelector('#findSites [data-site="${site}"]').click(), document.querySelector('.find-wait').textContent`);
+    assert.equal(await waiting('soundcloud'), 'Searching SoundCloud for "some words"…');
+    await page.waitFor(`document.querySelector('#findList .findText')?.textContent.startsWith('A whole song')`, 8000, 'the other site\'s results');
+    assert.deepEqual([await site(), await page.eval(`document.getElementById('findText').value`), await page.eval(`document.querySelectorAll('#findList img').length`)], ['SoundCloud', 'some words', 0]);
+    await page.eval(`document.querySelector('#findList .find').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))`);
+    await waitFor(() => s.queued(q => q.url === 'https://soundcloud.com/band/whole-song'), 5000, 'it in the queue');
+    await page.type('#url', 'more words');
+    await page.submit('#addForm');
+    await page.waitFor(`document.querySelectorAll('#findList .find').length === 2`, 8000, 'results again');
+    assert.equal(await site(), 'YouTube');
+    noErrors(page);
+  });
+
   test('typing a song name: a pop-up with what YouTube found; pick one or more, then Add to queue (faded until then), in the order picked, or double-click; arrow keys move between them; Escape while searching stops the search; Cancel, Escape and a click outside add nothing; one already queued can\'t be picked; finding nothing says so', async () => {
     const s = await start({ initial: { current: song(1, 'Playing now', 'Zed', { duration: 100000 }), queue: [song(2, 'a-ha live', 'Bob', { url: yt('aha_live001') })] } });
     const page = await open(s, 'Alice');
@@ -434,7 +519,7 @@ describe('the page in a browser', { skip: missing || false, concurrency: AT_ONCE
     const box = () => page.eval(`document.getElementById('url').value`), searched = async () => (await s.state()).queue.length;
     const escape = () => page.eval(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))`);
     await search('stuck pick');
-    await page.waitFor(`document.querySelector('#findList .find-wait')?.textContent === 'Searching for "stuck pick"…'`, 3000, 'it to say it\'s searching');
+    await page.waitFor(`document.querySelector('#findList .find-wait')?.textContent === 'Searching YouTube for "stuck pick"…'`, 3000, 'it to say it\'s searching');
     assert.deepEqual([await page.visible('#findTitle'), await page.visible('#findAdd'), await page.visible('#findCancel')], [false, false, false], 'only that, while it searches');
     await waitFor(() => fs.readdirSync(s.dir).some(f => f.startsWith('reading-')), 3000, 'YouTube to be asked');
     await escape();
@@ -502,7 +587,7 @@ describe('the page in a browser', { skip: missing || false, concurrency: AT_ONCE
     await again('   ');
     assert.match(await page.text('#findList'), /Couldn't find anything/, 'an empty box does nothing');
     await again('stuck again');
-    await page.waitFor(`/Searching for "stuck again"/.test(document.getElementById('findList').textContent)`, 3000, 'the new search');
+    await page.waitFor(`/Searching YouTube for "stuck again"/.test(document.getElementById('findList').textContent)`, 3000, 'the new search');
     assert.equal(await page.visible('#findText'), true, 'the box stays while it searches');
     await again('first try');
     await page.waitFor(`document.querySelectorAll('#findList .find').length === 2`, 8000, 'the search after it, without waiting for the stuck one');
@@ -527,12 +612,12 @@ describe('the page in a browser', { skip: missing || false, concurrency: AT_ONCE
   });
 
   test('the queue: your own song is removed with a second click, and Undo in Activity brings it back; a song waiting on YouTube says when it tries again; a button whose request fails comes back; a link the browser won\'t copy is shown, selected, to copy by hand', async () => {
-    const s = await start({ initial: { current: song(1, 'Playing now', 'Zed', { duration: 100000 }), queue: [song(2, 'Mine', 'Alice'), song(3, 'Held up', 'Bob', { status: 'failed', error: 'YouTube bot check', tries: 1, retryAt: Date.now() + 10 * 60000 }), song(4, 'Gone', 'Bob', { status: 'failed', error: 'Unavailable', tries: 3 })] } });
+    const s = await start({ initial: { current: song(1, 'Playing now', 'Zed', { duration: 100000 }), queue: [song(2, 'Mine', 'Alice'), song(3, 'Held up', 'Bob', { status: 'failed', error: 'Bot check', tries: 1, retryAt: Date.now() + 10 * 60000 }), song(4, 'Gone', 'Bob', { status: 'failed', error: 'Unavailable', tries: 3 })] } });
     const page = await open(s, 'Alice');
     await page.waitFor(`document.querySelectorAll('#queue li[data-id]').length === 3`, 5000, 'the queue');
     const [badge, why] = await page.eval(`(b => [b.textContent, b.title])(document.querySelector('#queue li[data-id="3"] .badge'))`);
     assert.match(badge, /^Retry at \d{1,2}:\d{2}/, 'when it tries again');
-    assert.match(why, /^YouTube asked Couchwave to slow down, so it tries again at \d{1,2}:\d{2}/);
+    assert.match(why, /^The video site asked Couchwave to slow down, so it tries again at \d{1,2}:\d{2}/);
     await page.eval(`navigator.clipboard.writeText = () => Promise.reject(new Error('not allowed')); document.execCommand = () => false`);
     await page.click('#queue li[data-id="2"] .copy');
     await page.waitFor(`!document.getElementById('copyModal').hidden`, 3000, 'the copy box');

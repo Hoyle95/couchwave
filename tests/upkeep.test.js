@@ -238,15 +238,15 @@ test('a newer Couchwave: Activity says so once (not after every restart); nothin
   } finally { releases.close(); }
 });
 
-test('youtubeCookies in config.json: handed to yt-dlp for downloads and for searches, playlists and the DJ (a cookies file, or a browser)', async () => {
-  const s = await start({ config: { youtubeCookies: 'data/youtube-cookies.txt' }, initial: playing });
-  await s.logHas(/youtubeCookies should be a cookies file that exists \(like "data\/youtube-cookies\.txt"\) or a browser .*; downloading without cookies/);
-  fs.writeFileSync(path.join(s.dir, 'data', 'youtube-cookies.txt'), '# Netscape HTTP Cookie File\n');
+test('videoCookies in config.json (or youtubeCookies, its old name): handed to yt-dlp for downloads and for searches, playlists and the DJ (a cookies file, or a browser)', async () => {
+  const s = await start({ config: { videoCookies: 'data/video-cookies.txt' }, initial: playing });
+  await s.logHas(/videoCookies should be a cookies file that exists \(like "data\/video-cookies\.txt"\) or a browser .*; downloading without cookies/);
+  fs.writeFileSync(path.join(s.dir, 'data', 'video-cookies.txt'), '# Netscape HTTP Cookie File\n');
   await s.restart();
   await s.post('/add', { url: yt('cook_000001') });
   await s.post('/search', { q: 'cookie search' });
   const used = path.join(s.dir, 'cookies-used.log');
-  await waitFor(() => fileHas(used, /^download --cookies .*youtube-cookies\.txt$/m) && fileHas(used, /^list --cookies .*youtube-cookies\.txt$/m), 5000, 'both to use the cookies file');
+  await waitFor(() => fileHas(used, /^download --cookies .*video-cookies\.txt$/m) && fileHas(used, /^list --cookies .*video-cookies\.txt$/m), 5000, 'both to use the cookies file');
   const b = await start({ config: { youtubeCookies: 'Firefox' }, initial: playing });
   await b.post('/add', { url: yt('cook_000002') });
   await waitFor(() => fileHas(path.join(b.dir, 'cookies-used.log'), /^download --cookies-from-browser firefox$/m), 5000, 'the browser\'s cookies');

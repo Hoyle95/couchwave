@@ -4,7 +4,27 @@ Changes to Couchwave, newest first. "Unreleased" is what's been added since the 
 
 ## Unreleased
 
-Nothing yet.
+### Added
+
+- **Links from more sites**: Dailymotion, Twitch clips and past streams, Streamable, SoundCloud, Bandcamp and the Internet Archive
+  (also direct links to one of its files).
+- **Pick where to search**: YouTube, SoundCloud, Dailymotion or the Internet Archive, in the search pop-up, each with its logo.
+- **Add a file from your own device**, with the button beside the search box. Anything Couchwave can play or
+  convert goes in, and anything else is refused straight away. The most is 2 GB: change it with `maxUploadMB` in `config.json`, or set
+  `allowUploads` to `false` to turn adding files off.
+- **See where each song is from**, with the site's logo, in the queue and the history. Files say "Uploaded by user".
+- **See how far each download is**, as a percentage in the queue, and the same while a file is being converted.
+
+### Changed
+
+- **More reasons when a download can't work**, like "Not found", "Not available in this country" or "Needs an account", and those
+  aren't tried again.
+- **Couchwave is gentler on the sites it uses**, so they're less likely to block you: a search made in the last 15 minutes is
+  answered straight away without asking again, each site has a limit on searches and downloads an hour, and
+  if one asks to slow down, only that site waits.
+- **The page, messages and docs say "video"** instead of naming one site, except where you pick a site to search and for the DJ.
+- **The DJ says it only works with YouTube videos**: it can't find more like songs from other sites or files.
+- **`youtubeCookies` is now called `videoCookies`.** The old name still works, so there's nothing to change.
 
 ## v0.8.0 beta (2026-12-27)
 

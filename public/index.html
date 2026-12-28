@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Couchwave</title>
-<meta name="description" content="Watch YouTube together with friends: a shared queue, synced playback, chat and reactions.">
+<meta name="description" content="Watch videos together with friends: a shared queue, synced playback, chat and reactions.">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><defs><linearGradient id='g' x2='1' y2='1'><stop offset='0' stop-color='%23d8f34e'/><stop offset='1' stop-color='%234fd16b'/></linearGradient></defs><rect width='64' height='64' rx='16' fill='url(%23g)'/><g fill='%2310240c' transform='translate(8 6.5) scale(2)'><rect x='1' y='9.5' width='4' height='10' rx='2'/><rect x='19' y='9.5' width='4' height='10' rx='2'/><rect x='1' y='14' width='22' height='5.5' rx='2'/><rect x='3.2' y='18' width='2' height='3' rx='.8'/><rect x='18.8' y='18' width='2' height='3' rx='.8'/><rect x='5.8' y='6' width='2' height='9' rx='1'/><rect x='8.4' y='4.5' width='2' height='10.5' rx='1'/><rect x='11' y='5.5' width='2' height='9.5' rx='1'/><rect x='13.6' y='7.5' width='2' height='7.5' rx='1'/><rect x='16.2' y='6.5' width='2' height='8.5' rx='1'/></g></svg>">
 <link rel="manifest" href="/manifest.json">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
@@ -43,6 +43,13 @@
   <symbol id="i-shrink" viewBox="0 0 24 24"><path d="M9 4a1 1 0 0 0-1 1v3H5a1 1 0 0 0 0 2h4a1 1 0 0 0 1-1V5a1 1 0 0 0-1-1zm6 0a1 1 0 0 0-1 1v4a1 1 0 0 0 1 1h4a1 1 0 1 0 0-2h-3V5a1 1 0 0 0-1-1zM5 14a1 1 0 1 0 0 2h3v3a1 1 0 1 0 2 0v-4a1 1 0 0 0-1-1zm10 0a1 1 0 0 0-1 1v4a1 1 0 1 0 2 0v-3h3a1 1 0 1 0 0-2z"/></symbol>
   <symbol id="i-trash" viewBox="0 0 24 24"><path d="M9 3a1 1 0 0 0-1 1v1H5a1 1 0 0 0 0 2h14a1 1 0 1 0 0-2h-3V4a1 1 0 0 0-1-1zM6 9a1 1 0 0 1 1 .9l.8 9.1h8.4l.8-9.1a1 1 0 1 1 2 .2l-.9 10A1 1 0 0 1 17 21H7a1 1 0 0 1-1-.9l-.9-10A1 1 0 0 1 6 9zm4 1a1 1 0 0 1 1 1v6a1 1 0 1 1-2 0v-6a1 1 0 0 1 1-1zm4 0a1 1 0 0 1 1 1v6a1 1 0 1 1-2 0v-6a1 1 0 0 1 1-1z"/></symbol>
   <symbol id="i-retry" viewBox="0 0 24 24"><path d="M12 4a8 8 0 0 1 7.4 5H17a1 1 0 1 0 0 2h4a1 1 0 0 0 1-1V6a1 1 0 1 0-2 0v1.4A10 10 0 1 0 22 13a1 1 0 1 0-2-.2A8 8 0 1 1 12 4z"/></symbol>
+  <symbol id="i-site-main" viewBox="0 0 24 24"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></symbol>
+  <symbol id="i-site-soundcloud" viewBox="0 0 24 24"><path d="M23.999 14.165c-.052 1.796-1.612 3.169-3.4 3.169h-8.18a.68.68 0 0 1-.675-.683V7.862a.747.747 0 0 1 .452-.724s.75-.513 2.333-.513a5.364 5.364 0 0 1 2.763.755 5.433 5.433 0 0 1 2.57 3.54c.282-.08.574-.121.868-.12.884 0 1.73.358 2.347.992s.948 1.49.922 2.373ZM10.721 8.421c.247 2.98.427 5.697 0 8.672a.264.264 0 0 1-.53 0c-.395-2.946-.22-5.718 0-8.672a.264.264 0 0 1 .53 0ZM9.072 9.448c.285 2.659.37 4.986-.006 7.655a.277.277 0 0 1-.55 0c-.331-2.63-.256-5.02 0-7.655a.277.277 0 0 1 .556 0Zm-1.663-.257c.27 2.726.39 5.171 0 7.904a.266.266 0 0 1-.532 0c-.38-2.69-.257-5.21 0-7.904a.266.266 0 0 1 .532 0Zm-1.647.77a26.108 26.108 0 0 1-.008 7.147.272.272 0 0 1-.542 0 27.955 27.955 0 0 1 0-7.147.275.275 0 0 1 .55 0Zm-1.67 1.769c.421 1.865.228 3.5-.029 5.388a.257.257 0 0 1-.514 0c-.21-1.858-.398-3.549 0-5.389a.272.272 0 0 1 .543 0Zm-1.655-.273c.388 1.897.26 3.508-.01 5.412-.026.28-.514.283-.54 0-.244-1.878-.347-3.54-.01-5.412a.283.283 0 0 1 .56 0Zm-1.668.911c.4 1.268.257 2.292-.026 3.572a.257.257 0 0 1-.514 0c-.241-1.262-.354-2.312-.023-3.572a.283.283 0 0 1 .563 0Z"/></symbol>
+  <symbol id="i-site-dailymotion" viewBox="0 0 24 24"><path d="M21.823 7.327a11.928 11.928 0 0 0-2.606-3.814 12.126 12.126 0 0 0-3.866-2.57A12.246 12.246 0 0 0 10.617 0H1.831a.602.602 0 0 0-.609.603v3.764c0 .162.064.312.179.426l4.164 4.123a.612.612 0 0 0 .439.177h4.56c.806 0 1.56.313 2.125.88.557.559.856 1.296.843 2.075-.029 1.571-1.343 2.849-2.931 2.849h-6.74a.613.613 0 0 0-.432.176.619.619 0 0 0-.178.427v3.764c0 .162.063.312.178.427l4.139 4.099a.647.647 0 0 0 .476.21h2.572a12.276 12.276 0 0 0 4.733-.945 12.145 12.145 0 0 0 3.866-2.571 11.959 11.959 0 0 0 2.607-3.813c.633-1.479.956-3.051.956-4.67 0-1.619-.321-3.19-.956-4.669l.001-.005ZM2.441 4.118V1.982l2.945 2.755.001 2.297-2.946-2.916Zm4.975 17.813-2.945-2.917v-2.137l2.945 2.755v2.299Zm-2.004-5.832h5.19c2.248 0 4.107-1.807 4.147-4.03a4.027 4.027 0 0 0-1.192-2.937 4.203 4.203 0 0 0-2.996-1.239H6.606V5.216h3.996c1.831 0 3.553.706 4.849 1.986a6.724 6.724 0 0 1-.152 9.736 6.875 6.875 0 0 1-4.697 1.84H8.275L5.412 16.1v-.001Zm15.289.1a10.753 10.753 0 0 1-2.345 3.431 10.91 10.91 0 0 1-3.48 2.314 11.018 11.018 0 0 1-4.26.847H8.633v-2.814h1.916c2.145 0 4.161-.802 5.675-2.254a7.88 7.88 0 0 0 2.451-5.728c0-2.177-.87-4.21-2.451-5.728-1.514-1.454-3.528-2.254-5.675-2.254h-4.16L3.383 1.202h7.234c1.479 0 2.911.285 4.259.847a10.957 10.957 0 0 1 3.48 2.313 10.769 10.769 0 0 1 2.345 3.432c.571 1.33.86 2.743.86 4.202 0 1.46-.289 2.873-.86 4.203Z"/></symbol>
+  <symbol id="i-site-archive" viewBox="0 0 24 24"><path d="M22.667 22.884V24H1.333v-1.116zm-.842-1.675v1.396H2.175v-1.396zM4.233 6.14l.234.118.118 1.882.117 3.058v2.941l-.117 3.666-.02 2.47-.332.098H3.062l-.352-.098-.136-2.47-.118-3.646v-2.941l.118-3.078.107-1.892.244-.107zm16.842 0l.235.118.117 1.882.117 3.058v2.941l-.117 3.666-.02 2.47-.332.098h-1.171l-.352-.098-.137-2.47-.117-3.646v-2.941l.117-3.078.108-1.892.244-.107zm-11.79 0l.235.118.117 1.882.117 3.058v2.941l-.117 3.666-.02 2.47-.331.098H8.114l-.352-.098-.136-2.47-.117-3.646v-2.941l.117-3.078.107-1.892.244-.107zm6.457 0l.234.118.117 1.882.118 3.058v2.941l-.118 3.666-.019 2.47-.332.098H14.57l-.351-.098-.137-2.47-.117-3.646v-2.941l.117-3.078.108-1.892.244-.107zm6.083-2.511V5.58H2.175V3.628zM11.798 0l10.307 2.347-.413.723H1.951l-.618-.587Z"/></symbol>
+  <symbol id="i-site-twitch" viewBox="0 0 24 24"><path d="M11.571 4.714h1.715v5.143H11.57zm4.715 0H18v5.143h-1.714zM6 0L1.714 4.286v15.428h5.143V24l4.286-4.286h3.428L22.286 12V0zm14.571 11.143l-3.428 3.428h-3.429l-3 3v-3H6.857V1.714h13.714Z"/></symbol>
+  <symbol id="i-site-bandcamp" viewBox="0 0 24 24"><path d="M0 18.75l7.437-13.5H24l-7.438 13.5H0z"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M11 5.400 8.700 7.700a1 1 0 0 1-1.400-1.400l4-4a1 1 0 0 1 1.400 0l4 4a1 1 0 0 1-1.400 1.400L13 5.400V15a1 1 0 1 1-2 0zM4 14a1 1 0 0 1 1 1v4h14v-4a1 1 0 1 1 2 0v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1z"/></symbol>
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M11 5a1 1 0 1 1 2 0v6h6a1 1 0 1 1 0 2h-6v6a1 1 0 1 1-2 0v-6H5a1 1 0 1 1 0-2h6z"/></symbol>
   <symbol id="i-search" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M10.5 3a7.5 7.5 0 0 1 6 12l4.2 4.3a1 1 0 0 1-1.4 1.4L15 16.5A7.5 7.5 0 1 1 10.5 3zm0 2a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11z"/></symbol>
   <symbol id="i-thumb" viewBox="0 0 24 24"><path d="M2 10.5A1.5 1.5 0 0 1 3.5 9H6v12H3.5A1.5 1.5 0 0 1 2 19.5zM8 9.6l4.2-6.3a1.6 1.6 0 0 1 2.9 1.1L14.4 8H19a2.5 2.5 0 0 1 2.4 3.2l-2.1 7.5A3 3 0 0 1 16.4 21H8z"/></symbol>
@@ -113,6 +120,12 @@
       <input id="findText" placeholder="Search again…" aria-label="Search again" maxlength="150" autocomplete="off" enterkeyhint="search">
       <button title="Search" aria-label="Search"><svg><use href="#i-search"/></svg></button>
     </form>
+    <div id="findSites" role="group" aria-label="Where to search">
+      <button type="button" class="ghost" data-site="main" aria-pressed="true"><svg><use href="#i-site-main"/></svg>YouTube</button>
+      <button type="button" class="ghost" data-site="soundcloud" aria-pressed="false"><svg><use href="#i-site-soundcloud"/></svg>SoundCloud</button>
+      <button type="button" class="ghost" data-site="dailymotion" aria-pressed="false"><svg><use href="#i-site-dailymotion"/></svg>Dailymotion</button>
+      <button type="button" class="ghost" data-site="archive" aria-pressed="false"><svg><use href="#i-site-archive"/></svg>Internet Archive</button>
+    </div>
     <div id="findList" aria-live="polite"></div>
     <div class="modal-btns find-btns">
       <button id="findCancel" type="button" class="ghost">Cancel</button>
@@ -126,7 +139,7 @@
   <div class="card modal-card" role="dialog" aria-modal="true" aria-labelledby="copyTitle">
     <h3 id="copyTitle">Copy this link</h3>
     <p>Your browser didn't let Couchwave copy it, so it's selected below: copy it with Ctrl+C (⌘C on a Mac), or press and hold it on a phone.</p>
-    <input id="copyText" type="text" readonly aria-label="The YouTube link">
+    <input id="copyText" type="text" readonly aria-label="The video link">
     <div class="modal-btns"><button id="copyDone" type="button" class="iconbtn">Done</button></div>
   </div>
 </div>
@@ -186,23 +199,27 @@
     <main>
       <section class="card">
         <form id="addForm" data-submit="add">
-          <input id="url" placeholder="Paste a YouTube link or type a song name…" autocomplete="off">
+          <input id="url" placeholder="Paste a video link or type a song name…" autocomplete="off">
+          <input id="file" type="file" accept="video/*,audio/*,.mkv,.avi,.flv,.wmv,.ts,.mts,.m2ts,.vob,.mxf,.rm,.rmvb,.flac,.ape,.wv,.tta,.dts,.ac3,.caf,.amr" hidden aria-label="Add a file">
+          <button type="button" id="fileBtn" class="ghost" hidden data-click="pickFile" title="Add a video or sound file from this device" aria-label="Add a video or sound file from this device"><svg><use href="#i-file"/></svg></button>
           <button><svg><use href="#i-search"/></svg> Search</button>
         </form>
+
+        <div id="uploading" hidden><span id="uploadText" role="status"></span><button type="button" class="ghost" data-click="cancelUpload">Cancel</button></div>
 
         <div class="player" id="player">
           <video id="v" playsinline muted></video>
           <audio id="a" preload="auto"></audio>
           <div id="vSpin" hidden></div>
           <div id="audioCard" data-dblclick="toggleFs"><div><svg><use href="#i-headphones"/></svg><b>Audio only</b><span>The video is off for you. Tap the headphones to bring it back.</span></div></div>
-          <div id="idle"><div><svg><use href="#i-logo"/></svg><div>Nothing playing — paste a YouTube link or type a song name above to get started</div></div></div>
+          <div id="idle"><div><svg><use href="#i-logo"/></svg><div>Nothing playing — paste a video link or type a song name above to get started</div></div></div>
           <div id="pausedCard" hidden><div><svg><use href="#i-pause"/></svg><span id="pausedBy">Paused</span></div></div>
           <button id="unmute" hidden data-click="unmute"><svg><use href="#i-mute"/></svg> Tap to unmute</button>
         </div>
 
         <div class="now">
           <div class="nowMain">
-            <button id="copyBtn" class="ghost copy" hidden data-click="copyNow" title="Copy the YouTube link" aria-label="Copy the YouTube link"><svg><use href="#i-copy"/></svg></button>
+            <button id="copyBtn" class="ghost copy" hidden data-click="copyNow" title="Copy the video link" aria-label="Copy the video link"><svg><use href="#i-copy"/></svg></button>
             <div class="nowText"><span id="nowTitle" class="muted">Nothing playing</span> <span id="nowChannel" class="chan" hidden></span></div>
           </div>
           <span class="by" id="nowBy"></span>

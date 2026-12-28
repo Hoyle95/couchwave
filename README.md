@@ -2,13 +2,13 @@
 
 <h1 align="center">Couchwave</h1>
 
-<p align="center"><b>Watch YouTube together with your friends, from your own computer.</b></p>
+<p align="center"><b>Watch videos together with your friends, from your own computer.</b></p>
 
-A watch party you host yourself. Paste a YouTube link, or search and pick, and it joins a shared queue where
+A watch party you host yourself. Search and pick, paste a link, or upload a video of your own, and it joins a shared queue where
 everyone takes turns.
 
 - **In sync on every screen**, laptop or phone, with chat, GIFs, emoji reactions and votes to skip.
-- **A DJ** keeps the music going when the queue runs dry, and every song plays at an even volume.
+- **A DJ** keeps the music going with more from YouTube when the queue runs dry, and every song plays at an even volume.
 - **Everyone has their own nickname**, with its own password.
 - **Looks after itself**: updates yt-dlp, retries stuck downloads, won't fill your disk, and says when there's a new version.
 - **Small and yours**: just Node.js, yt-dlp and ffmpeg. No database, no npm packages, no accounts anywhere else.
@@ -22,6 +22,26 @@ everyone takes turns.
   &nbsp;·&nbsp;
   <b><a href="CHANGELOG.md">What's new</a></b>
 </p>
+
+## What you can play
+
+| From | Search for it | Paste a link |
+|---|---|---|
+| **YouTube** | Yes | Videos, Shorts and playlists |
+| **SoundCloud** | Yes | Tracks |
+| **Dailymotion** | Yes | Videos |
+| **Internet Archive** | Yes | Videos and sound, also a link to one file |
+| **Twitch** | No | Clips and past streams |
+| **Streamable** | No | Videos |
+| **Bandcamp** | No | Tracks |
+
+**You can also upload your own videos and music**, with the button beside the search box: up to 2 GB each. Whoever runs it
+can [change the limit or turn this off](docs/INSTALL.md#settings). Couchwave converts what browsers can't play, and deletes each file
+once it has played.
+
+Livestreams can't be played. Couchwave isn't connected to, or approved by, any of these sites, and comes with no videos:
+whoever runs it, and whoever adds to its queue, is responsible for having the right to play what they choose and for
+following each site's terms.
 
 ## Install in one line
 
@@ -51,12 +71,21 @@ Raspberry Pi, a NAS or Docker? What worked, what didn't, what was confusing?
 
 ## Credits
 
+**Couchwave wouldn't exist without two free projects. A big thank you to everyone who works on them:**
+
+- **[yt-dlp](https://github.com/yt-dlp/yt-dlp)** does all the downloading. [Support the people behind it](https://github.com/yt-dlp/yt-dlp/blob/master/Maintainers.md).
+- **[FFmpeg](https://github.com/FFmpeg/FFmpeg)** makes it all playable: every song, video and file goes through it.
+  [Support FFmpeg](https://ffmpeg.org/donations.html).
+
+Also:
+
 - Designed by [Matt Hoyle](https://matthoyle.me/).
 - Screenshots: [Big Buck Bunny](https://peach.blender.org/) and other
   [Blender open movies](https://studio.blender.org/films/), © Blender Foundation, CC BY.
 - Fonts: [Inter](https://rsms.me/inter/), and [Limelight](https://fonts.google.com/specimen/Limelight) in the Cinema
   theme, both under the SIL Open Font License (`OFL.txt` and `OFL-Limelight.txt` in `public/fonts/`). They're
   included, so nothing loads from Google.
+- Site logos: [Simple Icons](https://simpleicons.org/), CC0. They belong to their owners, and only show where a song is from or where a search looks.
 
 ## Licence
 

@@ -22,6 +22,15 @@ const icon = name => `<svg><use href="#i-${name}"/></svg>`;
 
 // ---------- Thumbnails ----------
 document.addEventListener('load', e => { if (e.target.classList?.contains('thumb')) e.target.classList.toggle('loaded', e.target.naturalWidth > 120); }, true);
+const PLACES = [
+  [/^upload:/, 'file', 'Uploaded by user'], [/soundcloud\.com\//, 'site-soundcloud', 'SoundCloud'], [/dailymotion\.com\//, 'site-dailymotion', 'Dailymotion'],
+  [/twitch\.tv\//, 'site-twitch', 'Twitch'], [/streamable\.com\//, 'play', 'Streamable'], [/bandcamp\.com\//, 'site-bandcamp', 'Bandcamp'],
+  [/archive\.org\//, 'site-archive', 'Internet Archive'], [/^/, 'site-main', 'YouTube'],
+];
+const cameFrom = url => {
+  const [, logo, name] = PLACES.find(([link]) => link.test(String(url).split('?')[0]));
+  return `<small class="from" data-from="${logo}" title="Where it's from">${icon(logo)}${name}</small>`;
+};
 const byChannel = song => (song.channel ? ` <span class="chan">by ${esc(song.channel)}</span>` : '');
 
 // ---------- Notices ----------
@@ -39,7 +48,7 @@ function notice(text) {
   while (box.children.length >= NOTICES_AT_ONCE) box.firstElementChild.remove();
   box.appendChild(el);
 }
-const failText = async r => (r ? (await r.text().catch(() => '')) || 'Something went wrong. Try again in a moment' : "Couldn't reach the server, try again in a moment");
+const failText = async r => (r ? (!/html/.test(r.headers.get('Content-Type')) && await r.text().catch(() => '')) || 'Something went wrong. Try again in a moment' : "Couldn't reach the server, try again in a moment");
 
 // ---------- Lists that keep what hasn't changed ----------
 const drawnLists = new WeakMap();
