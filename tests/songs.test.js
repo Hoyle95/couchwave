@@ -509,4 +509,63 @@ test('adding songs has a speed limit: 30 a minute each (enough for a few searche
   assert.equal((await s.post('/add', { url: yt('rate_000030') }, { as: 'Bob' })).status, 204, 'Bob isn\'t affected');
   assert.equal((await s.state()).queue.length, 31);
 });
+
+// ---------- A yt-dlp that waits ready for the next search ----------
+const early = (s, what) => { try { return fs.readFileSync(path.join(s.dir, 'early.log'), 'utf8').split('\n').filter(l => l.startsWith(what)).map(l => Number(l.split('\t')[1])); } catch { return []; } };
+const running = pid => { try { process.kill(pid, 0); return true; } catch { return false; } };
+const openPage = async s => {
+  const cookie = await s.cookie();
+  return new Promise((ok, fail) => { const req = http.get({ port: s.port, path: '/events', headers: { Cookie: cookie } }, res => { res.on('error', () => {}).resume(); ok(() => req.destroy()); }); req.on('error', fail); });
+};
+
+test('searching is quicker while someone has the page open: one yt-dlp waits ready, any search reaches it whole, another takes its place, and it goes when everyone has', async () => {
+  const s = await start();
+  await search(s, 'nobody watching');
+  await sleep(secs(5));
+  assert.equal(early(s, 'waiting').length, 0, 'none while nobody has it open');
+  const close = await openPage(s);
+  for (const [i, q] of ['mambo #5', 'björk jóga', '宇多田ヒカル & "x" 100%'].entries()) {
+    await waitFor(() => early(s, 'waiting').length > i, 5000, 'one to be ready');
+    const r = await search(s, q);
+    assert.ok(r.json.songs[0].title.startsWith(`${q} - `), r.text);
+    assert.equal(early(s, 'used').length, i + 1, `"${q}" used it`);
+  }
+  assert.ok(!/Reading URLs/.test(s.logText()));
+  await waitFor(() => early(s, 'waiting').length === 4, 5000, 'the next one');
+  const last = early(s, 'waiting').at(-1);
+  await sleep(secs(5));
+  assert.equal(early(s, 'waiting').length, 4, 'only ever one');
+  assert.ok(running(last));
+  close();
+  await waitFor(() => !running(last), 8000, 'it to go once nobody has the page open');
+});
+
+test('two searches at the same moment, or one that finds the waiting yt-dlp broken: both still get their answer', async () => {
+  const s = await start();
+  const close = await openPage(s);
+  await waitFor(() => early(s, 'waiting').length, 5000, 'one to be ready');
+  const both = await Promise.all([search(s, 'first of two'), search(s, 'second of two', 'Bob')]);
+  assert.deepEqual(both.map(r => r.json?.songs[0].title), ['first of two - top result', 'second of two - top result']);
+  await waitFor(() => early(s, 'waiting').length === 2, 5000, 'the next one');
+  fs.writeFileSync(path.join(s.dir, 'early-fails'), '');
+  assert.equal((await search(s, 'fails halfway')).json.songs[0].title, 'fails halfway - top result');
+  fs.writeFileSync(path.join(s.dir, 'early-breaks'), '');
+  await waitFor(() => early(s, 'waiting').length === 3, 5000, 'one that stops by itself');
+  await sleep(secs(8));
+  assert.equal(early(s, 'waiting').length, 3, 'not started over and over');
+  assert.equal((await search(s, 'without it')).json.songs[0].title, 'without it - top result');
+  close();
+});
+
+test('the waiting yt-dlp makes way for the update, comes back afterwards, and stops with Couchwave', async () => {
+  const s = await servers({ initial: playing, env: { COUCHWAVE_TIME_SCALE: '0.05' } });
+  await openPage(s);
+  await waitFor(() => early(s, 'waiting').length, 5000, 'one to be ready');
+  const checks = () => { try { return fs.readFileSync(path.join(s.dir, 'update-checks.log'), 'utf8'); } catch { return ''; } };
+  await waitFor(() => /checked/.test(checks()), 8000, 'the update');
+  assert.doesNotMatch(checks(), /still waiting/);
+  const pid = await waitFor(() => early(s, 'waiting').findLast(running), 5000, 'one to be ready again');
+  await s.stop();
+  await waitFor(() => !running(pid), 5000, 'it to stop too');
+});
 });

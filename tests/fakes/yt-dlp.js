@@ -2,7 +2,19 @@
 const fs = require('fs');
 const args = process.argv.slice(2);
 if (!args.includes('--ignore-config')) fs.appendFileSync('yt-dlp-own-settings.log', args.join(' ') + '\n');
-const target = args[args.length - 1];
+let target = args[args.length - 1];
+if (args.at(-2) === '-a') {
+  const note = what => fs.appendFileSync('early.log', `${what}\t${process.pid}\n`);
+  note('waiting');
+  if (fs.existsSync('early-breaks')) process.exit(1);
+  process.stderr.write('Reading URLs from STDIN - EOF (Ctrl+Z) to end:\n');
+  target = fs.readFileSync(0, 'utf8').trim();
+  if (!target) process.exit(2);
+  note('used');
+  if (/\s#|[^ -~]/.test(target)) { console.error('ERROR: garbled'); process.exit(1); }
+  if (fs.existsSync('early-fails')) process.exit(1);
+  target = `ytsearch5:${new URL(target).searchParams.get('search_query')}`;
+}
 const idOf = url => (/[?&]v=([\w-]{11})/.exec(url) || /youtu\.be\/([\w-]{11})/.exec(url) || [])[1] || 'unknownid00';
 const utf8 = args[args.indexOf('--encoding') + 1] === 'utf-8' && args.includes('--encoding');
 const text = t => (utf8 ? t : t.replace(/[^\x00-\x7e]/gu, '�'));
@@ -17,6 +29,7 @@ if (!args.includes('-U')) fs.appendFileSync('yt-dlp-js.log', `${js >= 0 ? args[j
 if (!args.includes('-U')) fs.appendFileSync('yt-dlp-sites.log', `${args.includes('--flat-playlist') ? 'list' : 'download'} ${sites >= 0 ? args[sites + 1] : 'any'}\n`);
 
 if (args.includes('-U')) {
+  for (const l of fs.existsSync('early.log') ? fs.readFileSync('early.log', 'utf8').split('\n').filter(Boolean) : []) { try { process.kill(Number(l.split('\t')[1]), 0); fs.appendFileSync('update-checks.log', 'one was still waiting\n'); } catch {} }
   fs.appendFileSync('update-checks.log', 'checked\n');
   if (fs.existsSync('yt-dlp-cant-update')) { console.error('ERROR: You installed yt-dlp with pip or using the wheel from PyPi; Use that to update'); process.exit(1); }
   if (fs.existsSync('yt-dlp-update')) console.log('Updating to stable@2026.11.01 from yt-dlp/yt-dlp ...\nUpdated yt-dlp to stable@2026.11.01 from yt-dlp/yt-dlp');

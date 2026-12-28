@@ -17,6 +17,8 @@ Changes to Couchwave, newest first. "Unreleased" is what's been added since the 
 
 ### Changed
 
+- **YouTube searches are about a second faster** (measured on Windows): while someone has Couchwave open, yt-dlp is started
+  early and waits for the next search. That uses about 45 MB of memory.
 - **More reasons when a download can't work**, like "Not found", "Not available in this country" or "Needs an account", and those
   aren't tried again.
 - **Couchwave is gentler on the sites it uses**, so they're less likely to block you: a search made in the last 15 minutes is

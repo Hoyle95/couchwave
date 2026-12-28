@@ -70,6 +70,8 @@
 - **Easy to share**: the first start shows the address, the one for friends at home, and the room password.
 - **Gentle on your connection**: videos are sent at a steady pace, the sound only once, only songs near the top of the queue download ahead,
   and a phone in your pocket gets just the sound. You [choose the limits](INSTALL.md#settings).
+- **Quick searches**: while someone has Couchwave open, one yt-dlp waits ready for the next YouTube search (about 45 MB of memory),
+  which saves about a second.
 - **Keeps itself going**: updates yt-dlp, retries stuck downloads, re-downloads missing files, pauses downloads when
   the disk is nearly full, keeps a damaged save file aside instead of stopping, trims its log, and
   [backs itself up](INSTALL.md#your-data) every day. Activity says when a tool is missing or a new Couchwave is out.
