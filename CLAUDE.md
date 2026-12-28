@@ -35,6 +35,10 @@ in [docs/FEATURES.md](docs/FEATURES.md#for-developers); how people install and r
 
 ## Tests
 
+- `node tests/types/check.js` looks for misspelt names, missing arguments and wrong kinds of value, in about 10 seconds. It needs
+  TypeScript once: `npm install --no-save typescript@5.9.3 @types/node@22` (git ignores it, and running Couchwave never needs it).
+  It works on a copy, so the code has no type notes: what a song or the room looks like is in `tests/types/couchwave.d.ts`.
+  Add a new field there too.
 - `node --test` runs everything (about two minutes). On a PC with 6 or more CPU threads, use
   `node --test --test-concurrency=4` (about a minute and a half): Node otherwise runs so many files at once that tests can
   time out. (With fewer, leave it off: it would run more at once, not less.)
