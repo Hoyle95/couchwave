@@ -431,8 +431,7 @@ describe('the page in a browser', { skip: missing || false, concurrency: AT_ONCE
     const s = await start({ initial: { current: song(1, 'Playing now', 'Zed', { duration: 100000 }), queue: [] } });
     const page = await open(s, 'Alice');
     await page.waitFor(`!document.getElementById('fileBtn').hidden`, 5000, 'the button');
-    await page.eval(`sendFile(new File([new Uint8Array([0, 0, 0, 24]), 'ftypisom', new Uint8Array(700 * 1024)], 'My clip.mp4')), 0`);
-    assert.equal(await page.eval(`document.getElementById('uploading').hidden`), false);
+    assert.deepEqual(await page.eval(`sendFile(new File([new Uint8Array([0, 0, 0, 24]), 'ftypisom', new Uint8Array(700 * 1024)], 'My clip.mp4')), [document.getElementById('uploading').hidden, document.getElementById('uploadText').textContent]`), [false, 'Adding "My clip.mp4": 0%']);
     await page.waitFor(`document.querySelector('#queue .qtitle')?.textContent.startsWith('My clip')`, 8000, 'it in the queue');
     assert.deepEqual(await page.eval(`[document.getElementById('uploading').hidden, getComputedStyle(document.querySelector('#queue .copy')).visibility]`), [true, 'hidden']);
   });
