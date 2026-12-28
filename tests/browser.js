@@ -22,6 +22,7 @@ class Browser {
     const proc = spawn(BROWSER, [
       '--headless=new', '--mute-audio', '--no-first-run', '--no-default-browser-check', '--disable-gpu', '--disable-extensions', '--disable-renderer-backgrounding',
       '--autoplay-policy=no-user-gesture-required', '--window-size=1280,900', '--remote-debugging-port=0', `--user-data-dir=${profile}`,
+      '--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4',
       '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1', ...(process.platform === 'linux' ? ['--no-sandbox'] : []), 'about:blank',
     ], { stdio: 'ignore' });
     try {

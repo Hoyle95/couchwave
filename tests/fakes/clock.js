@@ -16,7 +16,7 @@ class Timer {
   refresh() { this.at = now() + this.ms; timers.add(this); this.arm(); return this; }
   arm() {
     real.clearTimeout(this.waiting);
-    this.waiting = real.setTimeout(() => this.ring(), this.at - now());
+    this.waiting = real.setTimeout(() => this.ring(), Math.max(1, this.at - now()));
     if (!this.keeps) this.waiting.unref();
   }
   ring() { this.stop(); if (this.again) this.refresh(); this.fn(...this.args); }
