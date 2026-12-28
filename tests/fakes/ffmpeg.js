@@ -3,6 +3,7 @@ const fs = require('fs');
 const args = process.argv.slice(2);
 if (args[0] === '-version') { console.log('ffmpeg version 7.1-test'); process.exit(0); }
 if (process.env.COUCHWAVE_FAKE_HANG === 'ffmpeg') setTimeout(() => process.exit(1), 20000);
+else if (fs.existsSync('slow-split') && args.some(a => a.endsWith('.silent.mp4'))) { fs.appendFileSync('splitting.log', process.pid + '\n'); setTimeout(() => {}, 20000); }
 else {
   if (args.includes('-format_whitelist')) fs.appendFileSync('converts.log', args.join(' ') + '\n');
   if (args.includes('-format_whitelist') && args.includes('copy') && /won't copy/.test(fs.readFileSync(args[args.indexOf('-i') + 1], 'latin1'))) { console.error('Could not write header'); process.exit(1); }

@@ -19,6 +19,8 @@ in [docs/FEATURES.md](docs/FEATURES.md#for-developers); how people install and r
 - Files in `lib/` can need each other: each adds what it shares with `Object.assign(exports, …)` at the end and
   reaches into the others when it runs (`room.queue`, `downloads.pump()`), never by copying them at load time.
   The room's shared state lives on `room` in `lib/room.js`.
+- Only `lib/status.js` changes a song's `status`. Start programs for a song with its job's `job.run(…)`, so they stop
+  with it, and check `job.over` when one ends.
 - The page's security policy blocks inline scripts: give an element `data-click="name"` (or `data-submit`,
   `data-dblclick`, `data-enter`) and add `name` to `ACTIONS` in `public/js/app.js`.
 - The page's scripts in `public/js/` are plain scripts sharing one scope, loaded in order by `index.html`

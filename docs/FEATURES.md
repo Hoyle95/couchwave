@@ -141,6 +141,7 @@ The DJ:
 | `lib/start.js` | Starts the server: settings, the saved room, the DJ, upkeep, then the web server. |
 | `lib/room.js` | The room's state (queue, what's playing, history, chat, Activity, votes, who's here), saving it, and telling pages about changes. |
 | `lib/songs.js` | Adding songs (links, playlists, searches), queue order, removing and votes to remove. |
+| `lib/status.js` | Where each song is: waiting, downloading, ready or failed. Only this file changes it, and stopping a song stops every program started for it. |
 | `lib/sites/` | One file for each site: its links, search, name and logo. The page's lists of sites are filled from these (`all.js`). |
 | `lib/sites.js`, `lib/uploads.js` | What all sites share: whether a link is allowed and whose it is; and files people add. |
 | `lib/downloads.js` | Reading videos' details with yt-dlp, downloading, converting, loudness, retries, the site's pushback and disk space. |

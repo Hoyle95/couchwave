@@ -2,7 +2,7 @@
 const { test, describe, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs'), path = require('path'), http = require('http'), net = require('net');
-const { testServers, song, yt, waitFor, sleep, secs, AT_ONCE } = require('./helpers');
+const { testServers, song, yt, waitFor, sleep, secs, AT_ONCE, appCopy, testEnv } = require('./helpers');
 
 const servers = testServers({ after });
 const playing = { current: song(1, 'Playing now', 'Zed', { duration: 100000 }) };
@@ -515,6 +515,64 @@ test('adding songs has a speed limit: 30 a minute each (enough for a few searche
   assert.match(r.text, /^Slow down a little/);
   assert.equal((await s.post('/add', { url: yt('rate_000030') }, { as: 'Bob' })).status, 204, 'Bob isn\'t affected');
   assert.equal((await s.state()).queue.length, 31);
+});
+
+// ---------- A song's way from the queue to playing ----------
+test('a song removed after its download, while its sound is being split off: that stops too, and Undo gets it again', async () => {
+  const s = await servers({ initial: playing });
+  const splitting = () => { try { return fs.readFileSync(path.join(s.dir, 'splitting.log'), 'utf8').trim().split('\n').map(Number); } catch { return []; } };
+  fs.writeFileSync(path.join(s.dir, 'slow-split'), '');
+  await s.post('/add', { url: yt('okay_000001') });
+  await waitFor(() => splitting().length === 1, 5000, 'the splitting to start');
+  const [q] = (await s.state()).queue;
+  assert.equal(q.status, 'downloading');
+  await s.post('/remove', { id: q.id });
+  await waitFor(() => !running(splitting()[0]), 5000, 'it to stop');
+  fs.rmSync(path.join(s.dir, 'slow-split'));
+  assert.equal((await s.post('/undo', { id: q.id })).status, 204);
+  await s.until(() => inQueue(s, x => x.id === q.id && x.status === 'ready'), 'it to download again');
+});
+
+test('only sensible changes to a song\'s status are allowed, and stopping a song\'s job stops every program it started', async () => {
+  const { dir, clean } = appCopy();
+  try {
+    const script = `const status = require('./lib/status'), out = {};
+      const item = (was, more) => ({ id: 1, title: 'Song', status: was, ...more });
+      for (const was of ['waiting', 'downloading', 'failed', 'ready']) {
+        const can = [];
+        for (const [to, go] of [['downloading', i => status.begin(i, 'x')], ['ready', i => status.ready(i)], ['failed', i => status.fail(i, 'why')]]) { const i = item(was); if (go(i) && i.status === to) can.push(to); else if (i.status !== was) can.push('broken'); }
+        const i = item(was); status.wait(i); can.push(i.status);
+        out[was] = can.join();
+      }
+      const i = item('waiting', { id: 2 }), job = status.begin(i, 'x'), over = [];
+      job.whenOver(() => over.push('tidied'));
+      const programs = [1, 2].map(() => job.run('ffmpeg', ['-i', 'x'], 0));
+      out.busy = status.isBusy(i);
+      Promise.all(programs.map(p => new Promise(r => p.on('close', r)))).then(() => { require('fs').writeSync(1, JSON.stringify({ ...out, over, after: [job.over, status.isBusy(i), i.status, i.out] })); process.exit(0); });
+      status.wait(i);`;
+    const r = require('child_process').spawnSync(process.execPath, ['-e', script], { cwd: dir, encoding: 'utf8', timeout: 15000, env: testEnv({ COUCHWAVE_FAKE_HANG: 'ffmpeg' }) });
+    assert.deepEqual(JSON.parse(r.stdout.trim().split('\n').at(-1) || '{}'), { waiting: 'downloading,waiting', downloading: 'ready,failed,waiting', failed: 'waiting', ready: 'waiting', busy: true, over: ['tidied'], after: [true, false, 'waiting', null] }, r.stderr);
+  } finally { clean(); }
+});
+
+test('songs added, removed, brought back, retried and skipped at random, all at once: none gets stuck, and nothing is left running', async () => {
+  const s = await servers({ initial: playing, config: { downloadsAtOnce: 3 } });
+  const people = ['Ann', 'Ben', 'Cat'], ids = ['okay_000001', 'okay_000002', 'slow_000001', 'slow_000002', 'fail_temp01', 'fail_perm01', 'okay_000003', 'slow_000003', 'okay_000004'];
+  let seed = 7;
+  const any = list => { seed = seed * 48271 % 2147483647; return list[seed % list.length]; };
+  for (let i = 0; i < 150; i++) {
+    const as = any(people), st = await s.state(as), mine = st.queue.filter(q => q.by === as), undo = st.log.filter(e => e.undo && e.by === as);
+    const todo = any(['add', 'add', 'remove', 'undo', 'retry', 'later']);
+    if (todo === 'add') s.post('/add', { url: yt(any(ids)) }, { as }).catch(() => {});
+    else if (todo === 'remove' && mine.length) s.post('/remove', { id: any(mine).id }, { as }).catch(() => {});
+    else if (todo === 'undo' && undo.length) s.post('/undo', { id: any(undo).undo }, { as }).catch(() => {});
+    else if (todo === 'retry' && st.queue.length) s.post('/retry', { id: any(st.queue).id }, { as }).catch(() => {});
+    else if (todo === 'later') await s.later(2);
+  }
+  await s.until(async () => (await s.state()).queue.every(q => q.status === 'ready' || (q.status === 'failed' && !q.retrying)), 'every song to be ready, or failed for good');
+  assert.deepEqual((await s.state()).queue.filter(q => q.status === 'failed' && !/fail_/.test(q.url)), [], 'only the broken ones failed');
+  assert.doesNotMatch(s.logText(), /can't go from/);
+  assert.deepEqual((await s.state()).progress, {}, 'no percentages left behind');
 });
 
 // ---------- A yt-dlp that waits ready for the next search ----------

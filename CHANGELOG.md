@@ -30,6 +30,10 @@ Changes to Couchwave, newest first. "Unreleased" is what's been added since the 
 - **The DJ says it only works with YouTube videos**: it can't find more like songs from other sites or files.
 - **`youtubeCookies` is now called `videoCookies`.** The old name still works, so there's nothing to change.
 
+### Fixed
+
+- **Removing a song stops everything started for it**, also just after its download, while its sound is being split off.
+
 ## v0.8.0 beta (2026-12-27)
 
 Songs load much faster and change almost without a pause, and the picture and sound stay in step. Also: one person can't
