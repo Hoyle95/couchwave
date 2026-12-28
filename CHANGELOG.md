@@ -4,6 +4,16 @@ Changes to Couchwave, newest first. "Unreleased" is what's been added since the 
 
 ## Unreleased
 
+Nothing yet.
+
+## v0.9.0 beta (2026-12-28)
+
+Add videos from more sites, or your own files, and choose which site to search. Also: a Lava lamp theme, faster searches, and a
+page that fits phones better.
+**Download `couchwave-v0.9.0-beta.zip`** from the release (not "Source code").
+**Updating?** Couchwave now needs Node.js 22.13 or newer: check with `node --version` first. Then double-click `update.cmd` on
+Windows, or run `node server.js --update` (in Docker, pull the new image): settings, data and logins are kept.
+
 ### Added
 
 - **Links from more sites**: Dailymotion, Twitch clips and past streams, Streamable, SoundCloud, Bandcamp and the Internet Archive
@@ -48,9 +58,10 @@ Changes to Couchwave, newest first. "Unreleased" is what's been added since the 
 - **The Back button on a phone closes a pop-up** instead of leaving Couchwave.
 - **Moving the seek bar just as a new song starts no longer skips it.** For a moment the bar still had the last song's
   length, so a spot in the middle could be past the end of a shorter song.
-- **On a locked phone, or with another app open, the music should carry on far more often**, also into the next song. Some phones may
+- **On a locked phone, or with another app open, the music should carry on more reliably**, also into the next song. Some phones may
   still stop it: Android decides what a browser may do in the background. A second, silent sound now plays all the way through on
-  phones, so it never goes quiet between two songs. While it's locked, all of the next song's sound is loaded ahead, so the phone needs no connection at that moment, and it changes over just before the end, so the phone never thinks the music has stopped.
+  phones, so it never goes quiet between two songs. While it's locked, all of the next song's sound is loaded ahead, so the phone needs no
+  connection at that moment, and it changes over just before the end.
   If it isn't all there in time, there's silence for a moment, then it starts where everyone else is.
   Unlocking always starts it again, unless you paused it yourself.
 - **A short interruption should no longer stop the music for good on a locked phone.** If another app's sound paused it for a moment, the
