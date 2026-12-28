@@ -106,6 +106,7 @@ describe('data/couchwave.db', { concurrency: AT_ONCE }, () => {
     await s.stop();
     fs.mkdirSync(data(s, 'backups', '2999-01-01'));
     fs.writeFileSync(data(s, 'backups', '2999-01-01', 'couchwave.db'), 'this one is damaged too');
+    s.foldIn();
     const broken = Buffer.concat([fs.readFileSync(s.dbPath).subarray(0, 4096), Buffer.alloc(20000, 9)]);
     fs.writeFileSync(s.dbPath, broken);
     await s.start();
@@ -117,10 +118,54 @@ describe('data/couchwave.db', { concurrency: AT_ONCE }, () => {
     const aside = fs.readdirSync(data(s)).find(f => f.startsWith('couchwave.db.broken-'));
     assert.deepEqual(fs.readFileSync(data(s, aside)), broken);
     await s.stop();
+    s.foldIn();
     fs.writeFileSync(s.dbPath, '');
     await s.start();
     s.forget();
     assert.deepEqual((await s.state()).chat.map(m => m.text), ['in the backup'], 'an emptied file counts as damaged too');
+  });
+
+  test('damaged on the very day it moved over: it goes back to the older files; and that day\'s backup, made by the older version, gets the database too', async () => {
+    const { s, alice } = await fromOlder({ expectProblems: /was damaged/ });
+    const day = data(s, 'backups', today());
+    await s.start();
+    await s.stop();
+    s.foldIn();
+    fs.writeFileSync(s.dbPath, 'not a database at all, not even close');
+    await s.start();
+    await s.logHas(/was damaged .*as it was when it moved over from the older version/);
+    const st = await s.get('/state', { cookie: alice.cookie });
+    assert.deepEqual([st.status, st.json.history.length], [200, 100]);
+    await s.stop();
+    fs.rmSync(day, { recursive: true, force: true });
+    fs.mkdirSync(day, { recursive: true });
+    fs.writeFileSync(path.join(day, 'state.json'), '{}');
+    await s.start();
+    await s.later(40);
+    await waitFor(() => fs.existsSync(path.join(day, 'couchwave.db')), 5000, 'the database in today\'s backup');
+    assert.deepEqual(fs.readdirSync(day).sort(), ['couchwave.db', 'state.json']);
+  });
+
+  test('putting a backup back by hand, with Couchwave\'s other files left beside it after it was killed: the backup is what you get', async () => {
+    const s = await start({ initial: { chat: [{ t: 1, by: 'Alice', text: 'in the backup' }] } });
+    await s.cookie('Alice');
+    await s.later(40);
+    const backup = data(s, 'backups', today(), 'couchwave.db');
+    await waitFor(() => fs.existsSync(backup), 5000, 'a backup');
+    for (let i = 0; i < 6; i++) await s.post('/chat', { text: `later ${i}` });
+    const gone = new Promise(r => s.proc.on('exit', r));
+    s.proc.kill('SIGKILL');
+    await gone;
+    assert.ok(fs.statSync(`${s.dbPath}-wal`).size > 0, 'left behind');
+    await s.start();
+    assert.equal((await s.state()).chat.at(-1).text, 'later 5', 'nothing is lost by being killed');
+    const again = new Promise(r => s.proc.on('exit', r));
+    s.proc.kill('SIGKILL');
+    await again;
+    fs.copyFileSync(backup, s.dbPath);
+    await s.start();
+    assert.deepEqual((await s.state()).chat.map(m => m.text), ['in the backup']);
+    assert.equal(s.db(d => d.prepare('PRAGMA integrity_check').get().integrity_check), 'ok');
   });
 
   test('one made by a newer Couchwave is left alone, and a Node.js without a database says which to get', async () => {

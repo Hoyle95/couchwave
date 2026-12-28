@@ -80,6 +80,7 @@ test('--clear: the chat, Activity or played history, any or all of them, with Co
   await s.stop();
   fs.writeFileSync(path.join(s.dir, 'data', 'running.json'), JSON.stringify({ pid: process.pid, port: s.port }));
   assert.match((await s.command('--status')).stdout, /isn't running/, 'a note left behind by a Couchwave that was killed is ignored');
+  s.foldIn();
   const damaged = Buffer.concat([fs.readFileSync(s.dbPath).subarray(0, 100), Buffer.alloc(5000, 7)]);
   fs.writeFileSync(s.dbPath, damaged);
   r = await s.command('--clear', 'chat');

@@ -52,8 +52,8 @@ test('while nothing changes, open pages aren\'t told to ask for news (the room i
   let before;
   await waitFor(async () => {
     before = told;
-    const savedAt = fs.statSync(s.dbPath).mtimeMs;
-    await waitFor(() => fs.statSync(s.dbPath).mtimeMs > savedAt, 5000, 'a save');
+    const savedAt = fs.statSync(`${s.dbPath}-wal`).mtimeMs;
+    await waitFor(() => fs.statSync(`${s.dbPath}-wal`).mtimeMs > savedAt, 5000, 'a save');
     await sleep(1000);
     return told === before;
   }, 15000, 'a second with saves in it and no news (once starting up is over)');

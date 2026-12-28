@@ -224,7 +224,7 @@ A GIF button beside the chat's emoji, with GIFs from [KLIPY](https://klipy.com).
 ## Your data
 
 Everything is in `data/`. The queue, chat, history, accounts (passwords are hashed) and logins are in one file there,
-`couchwave.db`. Downloads and the log are beside it.
+`couchwave.db` (with a `-wal` and `-shm` file beside it while Couchwave runs). Downloads and the log are there too.
 **To back up, stop Couchwave, then copy `data/` and `config.json`.** Or use a daily backup, which needs no stopping. To wipe the chat, Activity or history, see `--clear` in the
 [server commands](FEATURES.md#server-commands).
 

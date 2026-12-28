@@ -95,6 +95,7 @@ class Server {
     const d = new (require('node:sqlite').DatabaseSync)(this.dbPath);
     try { d.exec('PRAGMA busy_timeout = 1000'); return use(d); } finally { d.close(); }
   }
+  foldIn() { this.db(d => d.exec('PRAGMA journal_mode = DELETE')); }
   saved() {
     return this.db(d => {
       const kept = Object.fromEntries(d.prepare('SELECT * FROM kept').all().map(r => [r.name, JSON.parse(r.value)])), lists = { queue: [], trash: [], log: [], chat: [], history: [], playlists: [] };
