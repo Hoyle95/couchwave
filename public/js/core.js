@@ -2,14 +2,22 @@
 const $ = id => document.getElementById(id);
 const footerHome = $('footer').parentNode;
 const v = $('v'), seek = $('seek'), vol = $('vol');
-let joined = false, playingId = null, serverPaused = false, seeking = false, actionAt = 0;
+let joined = false, playingId = null, serverPaused = false, seeking = false, actionAt = 0, posting = 0, missedNews = false;
 let logRev = '', chatRev = '', logList = [], chatList = [];
 let queueRev = '', queueList = [], looksRev = '', looks = { colors: {}, faces: {} };
 let historyRev = '', historyList = [], lastHistory = '';
 let lastUsers = '', lastColorsKey = '', lastQueueKey = '';
 
 const getCookie = k => { try { return decodeURIComponent((document.cookie.match('(?:^|; )' + k + '=([^;]*)') || [])[1] || ''); } catch { return ''; } };
-const post = (url, data) => { actionAt = Date.now(); return fetch(url, { method: 'POST', body: JSON.stringify(data || {}) }).catch(() => null).finally(() => { actionAt = Date.now(); }); };
+const post = (url, data) => {
+  actionAt = Date.now();
+  posting++;
+  return fetch(url, { method: 'POST', body: JSON.stringify(data || {}) }).catch(() => null).finally(() => {
+    actionAt = Date.now();
+    posting--;
+    if (missedNews && !posting) { missedNews = false; setTimeout(poll); }
+  });
+};
 function stickToBottom(el) {
   let stuck = true, putAt = 0;
   const stick = () => { if (stuck) { el.scrollTop = el.scrollHeight; putAt = el.scrollTop; } };

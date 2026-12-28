@@ -11,7 +11,7 @@ interface ChatMessage { t: number; by: string; text: string; gif?: object; }
 interface PlaylistJob { id: string; link: string; who: string; }
 interface Reaction { id: number; t: number; e: string; [more: string]: unknown; }
 interface Found { id: string; url?: string; title: string; duration: number; channel?: string; live?: boolean; playlist?: string; }
-type Page = import('http').ServerResponse & { auth?: string; who?: string };
+type Page = import('http').ServerResponse & { auth?: string; who?: string; late?: boolean; sent?: { revs: Record<string, string>; lists: Record<string, string[]> } };
 interface Room {
   HISTORY_MAX: number; UNDO_MS: number; nextId: number;
   queue: Song[]; current: Song | null; startedAt: number; paused: boolean; pausedAt: number; pausedBy: string;

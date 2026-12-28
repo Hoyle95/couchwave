@@ -819,6 +819,34 @@ describe('the page in a browser', { skip: missing || false, concurrency: AT_ONCE
     noErrors(page);
   });
 
+  test('news comes straight to the page: other people\'s changes show without asking for them, one that doesn\'t fit is put right, and a connection that died while the phone slept is noticed', async () => {
+    const s = await start({ initial: { current: song(1, 'Playing', 'Zed', { duration: 100000 }), chat: [{ t: 1, by: 'Zed', text: 'first' }] } });
+    const page = await open(s, 'Alice');
+    await page.waitFor(`events && events.readyState === 1 && chatList.length === 1`, 5000, 'live updates');
+    await new Promise(r => setTimeout(r, 500));
+    let asked = 0;
+    await page.answer('*/state*', () => (asked++, 0));
+    const chat = () => page.eval(`document.getElementById('chat').textContent`);
+    await s.post('/chat', { text: 'straight here' }, { as: 'Bob' });
+    await s.post('/add', { url: yt('okay_000001') }, { as: 'Bob' });
+    await page.waitFor(`document.getElementById('chat').textContent.includes('straight here') && queueList[0]?.status === 'ready' && document.querySelector('#queue .badge.ready')`, 8000, 'the message and the song');
+    await s.state('Bob');
+    await page.waitFor(`document.getElementById('users').textContent.includes('Bob')`, 5000, 'Bob in the list');
+    assert.equal(asked, 0, 'the page never had to ask');
+
+    await page.eval(`chatRev = 'nonsense', chatList = []`);
+    await s.post('/chat', { text: 'after a mix-up' }, { as: 'Bob' });
+    await page.waitFor(`chatList.length === 3 && document.getElementById('chat').textContent.includes('after a mix-up')`, 5000, 'the whole chat again');
+    assert.ok(asked >= 1, 'it asked');
+    assert.match(await chat(), /first.*straight here.*after a mix-up/s);
+
+    await page.eval(`(() => { const dead = new EventSource('/nothing-here'); events.close(); Object.defineProperty(dead, 'readyState', { value: 1 }); events = dead; window.dead = dead; heardAt = Date.now() - 60000; })()`);
+    await s.post('/chat', { text: 'sent while asleep' }, { as: 'Bob' });
+    await page.eval(`document.dispatchEvent(new Event('visibilitychange'))`);
+    await page.waitFor(`events !== window.dead && events?.readyState === 1 && document.getElementById('chat').textContent.includes('sent while asleep')`, 3000, 'the page to connect again and catch up as soon as it wakes');
+    page.problems = page.problems?.filter?.(p => !/nothing-here/.test(p)) ?? page.problems;
+  });
+
   test('lots of tabs: only the two newest keep a connection open for live updates (a browser allows six in all, so more would hang), and when one goes another takes its place', async () => {
     const s = await start({ initial: { current: song(1, 'Playing', 'Zed', { duration: 100000 }) } });
     const tabs = [await open(s, 'Alice')];

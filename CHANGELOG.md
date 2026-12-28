@@ -29,9 +29,12 @@ Changes to Couchwave, newest first. "Unreleased" is what's been added since the 
 - **The page, messages and docs say "video"** instead of naming one site, except where you pick a site to search and for the DJ.
 - **The DJ says it only works with YouTube videos**: it can't find more like songs from other sites or files.
 - **`youtubeCookies` is now called `videoCookies`.** The old name still works, so there's nothing to change.
+- **Changes reach everyone's page faster**: each one is sent straight to every open page, and only what's different, instead of
+  every page asking for it. Open pages ask the server for news a third as often.
 
 ### Fixed
 
+- **A phone or laptop waking from sleep** catches up straight away. The page could go on waiting on a connection that had died.
 - **Removing a song stops everything started for it**, also just after its download, while its sound is being split off.
 
 ## v0.8.0 beta (2026-12-27)

@@ -13,7 +13,7 @@ function updatePage(s) {
 }
 
 // ---------- Updates from the server ----------
-let pollSeq = 0, appliedSeq = 0, lastPoll = 0, polling = null, pollNext = null;
+let newest = [], lastPoll = 0, polling = null, pollNext = null;
 function poll() {
   if (!polling) return (polling = pollOnce().finally(() => { polling = null; }));
   return (pollNext ||= polling.then(() => { pollNext = null; return poll(); }));
@@ -21,7 +21,7 @@ function poll() {
 async function pollOnce() {
   if (!joined) return;
   lastPoll = Date.now();
-  const seq = ++pollSeq, asked = Date.now();
+  const asked = Date.now();
   let s;
   const first = early.state && await early.state;
   early.state = null;
@@ -29,16 +29,41 @@ async function pollOnce() {
     s = first.s;
     if (s.current && !s.paused) s.elapsed += (Date.now() - first.t) / 1000;
   } else try {
-    const r = await fetch(`/state?log=${logRev}&chat=${chatRev}&history=${historyRev}&queue=${queueRev}&looks=${looksRev}`, { signal: AbortSignal.timeout(15000) });
+    const r = await fetch(`/state?${whatIHave()}`, { signal: AbortSignal.timeout(15000) });
     if (r.status === 401) return location.reload();
     if (!r.ok) return;
     s = await r.json();
   } catch { return; }
-  if (seq < appliedSeq || asked < actionAt) return;
-  appliedSeq = seq;
-  heardFromRoom(s, first ? Infinity : Date.now() - asked);
+  if (asked < actionAt) return;
+  show(s, first ? Infinity : Date.now() - asked);
+}
+const whatIHave = () => new URLSearchParams({ log: logRev, chat: chatRev, history: historyRev, queue: queueRev, looks: looksRev });
+
+// ---------- News sent straight here: only what changed. If it doesn't fit what this page has, the page asks for everything it's missing ----------
+function news({ s, changes }) {
+  if (posting) { missedNews = true; return; }
+  const have = { queue: [queueRev, queueList], log: [logRev, logList], chat: [chatRev, chatList], history: [historyRev, historyList] };
+  if (older(s)) return;
+  for (const name in changes) {
+    const { was, keep, put, then } = changes[name], [rev, list] = have[name];
+    if (rev === s[`${name}Rev`]) continue;
+    if (rev !== was) return void poll();
+    s[name] = [...list.slice(...keep), ...put, ...list.slice(...then)];
+  }
+  for (const name in have) if (!s[name] && have[name][0] !== s[`${name}Rev`]) return void poll();
+  if (!s.colors && looksRev !== s.looksRev) return void poll();
+  if (roomClock && !s.paused && s.current && roomClock.id === s.current.id && Math.abs(roomClock.at + (performance.now() - roomClock.t) / 1000 - s.elapsed) > 0.5) poll();
+  show(s, Infinity);
+}
+const older = s => !!s.at && s.at[0] === newest[0] && s.at[1] < newest[1];
+
+// ---------- Showing it ----------
+function show(s, took) {
+  if (older(s)) return;
+  newest = s.at || [];
+  heardFromRoom(s, took);
   if (s.queue) {
-    for (const q of s.queue) if (q.retrying) q.retryAt = Date.now() + q.retryIn * 1000;
+    for (const q of s.queue) if (q.retryIn !== undefined) { q.retryAt = Date.now() + q.retryIn * 1000; delete q.retryIn; }
     queueList = s.queue; queueRev = s.queueRev;
   } else s.queue = queueList;
   if (s.colors) { looks = { colors: s.colors, faces: s.faces }; looksRev = s.looksRev; }
@@ -210,23 +235,35 @@ if (tabs) tabs.onmessage = ({ data }) => {
   if (mayListen()) listen();
   else if (events) { events.close(); events = null; }
 };
-document.addEventListener('visibilitychange', () => { if (joined && !document.hidden) newestTab(); });
+document.addEventListener('visibilitychange', () => { if (!joined || document.hidden) return; stillLive(); newestTab(); poll(); });
 addEventListener('pagehide', () => tabs?.postMessage({ id: tab.id, bye: true }));
-let events = null;
+const QUIET = 40000, CHECK_EVERY = 30000;
+let events = null, heardAt = 0;
 function listen() {
   if (events || !mayListen() || !('EventSource' in window)) return;
-  events = new EventSource('/events');
-  events.onmessage = () => poll();
-  events.addEventListener('react', e => { try { showReactions([JSON.parse(e.data)]); } catch {} });
-  events.addEventListener('progress', e => { try { drawProgress(JSON.parse(e.data)); } catch {} });
+  events = new EventSource(`/events?straight=1&${whatIHave()}`);
+  const on = (name, then) => events.addEventListener(name, e => { heardAt = Date.now(); let data; try { data = name === 'message' || name === 'open' ? null : JSON.parse(e.data); } catch { return; } then(data); });
+  heardAt = Date.now();
+  on('open', () => {});
+  on('here', () => {});
+  on('message', () => poll());
+  on('state', news);
+  on('react', r => showReactions([r]));
+  on('progress', drawProgress);
   events.onerror = () => { if (events?.readyState !== EventSource.CLOSED) return; events = null; setTimeout(() => { if (joined) listen(); }, 5000); };
 }
 const live = () => events && events.readyState === EventSource.OPEN;
+function stillLive() {
+  if (!live() || Date.now() - heardAt < QUIET) return;
+  events.close();
+  events = null;
+  listen();
+}
 function pollIfDue() {
   const songDue = document.hidden && (silent || endedId !== null);
-  if (Date.now() - lastPoll > (live() && !songDue ? 10000 : 2000)) poll();
+  if (Date.now() - lastPoll > (live() && !songDue ? CHECK_EVERY : 2000)) poll();
 }
-setInterval(() => { if (!live() || Date.now() - lastPoll > 10000) poll(); }, 2000);
+setInterval(() => { stillLive(); if (!live() || Date.now() - lastPoll > CHECK_EVERY) poll(); }, 2000);
 
 // ---------- Buttons and forms ----------
 const ACTIONS = {
