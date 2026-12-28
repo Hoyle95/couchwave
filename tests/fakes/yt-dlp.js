@@ -163,5 +163,6 @@ if (args.includes('--flat-playlist')) {
     console.log(text(`${duration}\t${channel}\t${id.startsWith('uni_') ? 'Café – Déjà Vu 🎵' : id.startsWith('tab_') ? 'Left\tRight' : id.startsWith('two_lines') ? 'First line\n2nd line' : `Song ${id}`}`));
     process.exit(0);
   };
+  if (id.startsWith('slow_held')) { const held = setInterval(() => { if (!fs.existsSync('let-go')) return; clearInterval(held); finish(); }, 50); return; }
   setTimeout(finish, id.startsWith('slow_') ? 1500 : 50);
 }
