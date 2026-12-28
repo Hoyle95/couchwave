@@ -56,11 +56,12 @@ header { flex-wrap: nowrap; }
 
 /* ---------- Search ---------- */
 body:not(.fs) #addForm { position: relative; gap: 0; }
-#url { height: 44px; padding: 0 92px 0 18px; border-radius: 99px; background-color: var(--surface2); }
+#url { height: 44px; padding: 0 132px 0 18px; border-radius: 99px; background-color: var(--surface2); }
 #addForm button { position: absolute; right: 4px; top: 4px; width: 36px; height: 36px; padding: 0; gap: 0; font-size: 0; }
 #addForm button svg { width: 18px; height: 18px; }
-#addForm #fileBtn { right: 44px; background: none; }
-#addForm #fileBtn:hover { background: var(--surface); }
+#addForm #helpBtn { right: 44px; background: none; }
+#addForm #fileBtn { right: 84px; background: none; }
+#addForm :is(#fileBtn, #helpBtn):hover { background: var(--surface); }
 #uploading { margin: 0 0 10px; }
 
 /* ---------- Player ---------- */

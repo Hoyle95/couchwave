@@ -436,6 +436,31 @@ describe('the page in a browser', { skip: missing || false, concurrency: AT_ONCE
     assert.deepEqual(await page.eval(`[document.getElementById('uploading').hidden, getComputedStyle(document.querySelector('#queue .copy')).visibility]`), [true, 'hidden']);
   });
 
+  test('the info button beside the search box: says what can be added, with files only if they\'re allowed; closes with its button, Escape or a click outside', async () => {
+    const s = await start({ initial: { current: song(1, 'Playing now', 'Zed', { duration: 100000 }), queue: [] }, config: { maxUploadMB: 1536 } });
+    const page = await open(s, 'Alice');
+    await page.waitFor(`!document.getElementById('fileBtn').hidden`, 5000, 'the page');
+    const press = () => page.eval(`document.getElementById('helpBtn').click()`);
+    for (const close of [`document.getElementById('helpDone').click()`, `document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))`, `document.getElementById('helpModal').click()`]) {
+      await press();
+      assert.equal(await page.visible('#helpModal'), true);
+      await page.eval(close);
+      assert.deepEqual([await page.visible('#helpModal'), await page.eval('document.activeElement.id')], [false, 'helpBtn'], close);
+    }
+    await press();
+    const text = await page.eval(`document.querySelector('.help-card').innerText`);
+    for (const site of ['YouTube', 'SoundCloud', 'Dailymotion', 'Internet Archive', 'Twitch', 'Streamable', 'Bandcamp', 'up to 1.5 GB']) assert.ok(text.includes(site), site);
+    await page.eval(`document.getElementById('helpDone').click()`);
+    await page.send('Emulation.setDeviceMetricsOverride', { width: 360, height: 740, deviceScaleFactor: 1, mobile: true });
+    for (const look of ['modern', 'cinema', 'legacy']) assert.ok(await page.eval(`setLook('${look}'), document.getElementById('url').getBoundingClientRect().width`) > 250, `${look} on a phone: room to type`);
+    noErrors(page);
+    const off = await start({ initial: { current: song(1, 'Playing now', 'Zed', { duration: 100000 }), queue: [] }, config: { allowUploads: false } });
+    const without = await open(off, 'Alice');
+    await without.waitFor(`document.getElementById('nowTitle').textContent === 'Playing now'`, 5000, 'the page');
+    await without.eval(`document.getElementById('helpBtn').click()`);
+    assert.deepEqual([await without.visible('#helpModal'), await without.visible('#helpFile')], [true, false]);
+  });
+
   test('adding a file while the connection drops for over a minute: it says so, then carries on; cancelling while it waits stops it', async () => {
     const s = await start({ initial: { current: song(1, 'Playing now', 'Zed', { duration: 100000 }), queue: [] } });
     const page = await open(s, 'Alice');

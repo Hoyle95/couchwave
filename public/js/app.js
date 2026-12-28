@@ -230,7 +230,7 @@ setInterval(() => { if (!live() || Date.now() - lastPoll > 10000) poll(); }, 200
 
 // ---------- Buttons and forms ----------
 const ACTIONS = {
-  add, pickFile, cancelUpload, join, logout, sendChat, skip, toggleAudioOnly, toggleChat, toggleChatMute, toggleColorPop, toggleEmoji, toggleGifs,
+  add, showAddHelp, pickFile, cancelUpload, join, logout, sendChat, skip, toggleAudioOnly, toggleChat, toggleChatMute, toggleColorPop, toggleEmoji, toggleGifs,
   toggleFs, toggleMute, togglePause, toggleReactPop, toggleThemePop, pickLook, pickMode, unmute, showChatTab, showLogTab,
   togglePw: (e, el) => togglePw(el),
   copyNow: (e, el) => copyLink(nowUrl, el),

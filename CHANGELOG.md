@@ -12,6 +12,7 @@ Changes to Couchwave, newest first. "Unreleased" is what's been added since the 
 - **Add a file from your own device**, with the button beside the search box. Anything Couchwave can play or
   convert goes in, and anything else is refused straight away. The most is 2 GB: change it with `maxUploadMB` in `config.json`, or set
   `allowUploads` to `false` to turn adding files off.
+- **An info button beside the search box** shows everything you can add: which sites, which kinds of link, and files.
 - **See where each song is from**, with the site's logo, in the queue and the history. Files say "Uploaded by user".
 - **See how far each download is**, as a percentage in the queue, and the same while a file is being converted.
 

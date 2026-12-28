@@ -15,6 +15,7 @@
   Playlists can go in whole (up to 100 songs) or as just the one song.
 - **Links from other sites**: Dailymotion, Twitch clips and past streams, Streamable, SoundCloud, Bandcamp tracks and the
   Internet Archive, one at a time. Sound on its own plays with a black picture.
+- **What you can add**: the info button beside the search box lists the sites and kinds of link that work.
 - **Files from your own device**: the button beside the search box adds a video or sound file, up to 2 GB
   (a [setting](INSTALL.md#settings)) and 10 waiting per person. Couchwave converts what browsers can't play, which
   can take a while on a small computer, removes details like where it was filmed, and deletes the file once it has played.

@@ -21,6 +21,25 @@ function askPlaylist(hasVideo) {
   });
 }
 
+// ---------- What can go in the search box ----------
+function showAddHelp() {
+  const modal = $('helpModal');
+  $('helpFile').hidden = !uploadMB;
+  $('helpSize').textContent = uploadMB >= 1024 ? `${Math.round(uploadMB / 102.4) / 10} GB` : `${uploadMB} MB`;
+  modal.hidden = false;
+  modal.querySelector('.help-card').scrollTop = 0;
+  modal.querySelector('.help-card').focus();
+  const close = () => {
+    modal.hidden = true;
+    document.removeEventListener('keydown', onKey);
+    $('helpBtn').focus();
+  };
+  const onKey = e => { if (e.key === 'Escape') close(); };
+  document.addEventListener('keydown', onKey);
+  $('helpDone').onclick = close;
+  modal.onclick = e => { if (e.target === modal) close(); };
+}
+
 // ---------- Choosing from what a search found, or searching again ----------
 const isLink = text => /^(https?:\/\/|([\w-]+\.)+[a-z]{2,}\/\S)/i.test(text);
 const isFile = url => /^upload:/.test(url || '');

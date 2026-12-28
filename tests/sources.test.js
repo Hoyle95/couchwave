@@ -133,6 +133,7 @@ test('searching other sites: SoundCloud (without its previews), Dailymotion and 
     assert.deepEqual(await find('dailymotion'), [['https://www.dailymotion.com/video/x1', 'A clip', 'Someone', 90]]);
     assert.deepEqual(await find('archive'), [['https://archive.org/details/OldFilm_1', 'An old film', 'A Studio', 3723], ['https://archive.org/details/NoLength', 'No length', undefined, undefined]]);
     assert.match(asked.at(-1), /q=title:\(old film x or y\) AND mediatype/, 'what people type can\'t change the question');
+    fs.writeFileSync(path.join(s.dir, 'site-says.json'), JSON.stringify({ '/video/x1': '[dailymotion] x1: Something odd' }));
     assert.equal((await s.post('/add', { url: 'https://www.dailymotion.com/video/x1' })).status, 204);
     assert.equal((await s.queued(q => /x1$/.test(q.url))).title, 'A clip', 'its name straight away');
     const asks = asked.length;
