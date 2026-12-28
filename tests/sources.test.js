@@ -211,7 +211,7 @@ test('another site pushing back: only its songs and searches wait, then one at a
   await s.until(async () => (await s.state()).queue.every(x => x.status === 'ready'), 'both to come in');
   const normal = async () => (await s.log()).some(l => /back to normal: SoundCloud is answering/.test(l));
   assert.ok(!(await normal()), 'two working isn\'t enough to go back to normal');
-  const pause = () => JSON.parse(read(s, 'data/sites.json')).slowed.find(([site]) => site === 'soundcloud')[1].length;
+  const pause = () => s.saved().kept.sites.slowed.find(([site]) => site === 'soundcloud')[1].length;
   const first = pause();
   fs.writeFileSync(path.join(s.dir, 'soundcloud-pushes-back'), '');
   await s.post('/add', { url: 'https://soundcloud.com/band/three' });
@@ -230,7 +230,7 @@ test('a bot check while another download is already on its way: that one finishi
   await waitFor(() => s.queued(q => q.error === 'Bot check'), 5000, 'the bot check');
   await waitFor(() => s.queued(q => q.url === yt('slow_000001') && q.status === 'ready'), 9000, 'the one already on its way');
   assert.equal((await s.post('/search', { q: 'x' })).status, 503, 'still paused');
-  const { until } = JSON.parse(read(s, 'data/sites.json')).slowed.find(([site]) => site === 'main')[1];
+  const { until } = s.saved().kept.sites.slowed.find(([site]) => site === 'main')[1];
   assert.ok(until > s.now(), 'and remembered');
 });
 

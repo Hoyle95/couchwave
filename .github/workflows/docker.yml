@@ -57,7 +57,7 @@ jobs:
         run: |
           set -x
           docker stop couchwave
-          test -f couchwave-data/state.json
+          test -f couchwave-data/couchwave.db
           test "$(docker inspect -f '{{.State.ExitCode}}' couchwave)" = 0
           docker start couchwave
           for i in $(seq 1 60); do curl -fsS http://localhost:3000/health && break; sleep 1; done

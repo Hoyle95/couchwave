@@ -7,7 +7,7 @@ const { testServers, song, yt, waitFor, sleep, PASSWORD, appCopy, run, freePort,
 
 const start = testServers({ after });
 const playing = { current: song(1, 'Playing now', 'Zed', { duration: 100000 }) };
-const saved = (s, text) => waitFor(() => fs.readFileSync(s.statePath, 'utf8').includes(text), 3000, `"${text}" to be saved`);
+const saved = (s, text) => waitFor(() => JSON.stringify(s.saved()).includes(text), 3000, `"${text}" to be saved`);
 
 describe('commands', { concurrency: AT_ONCE }, () => {
 test('--status: whether it\'s running, who\'s online, what\'s playing, the queue, the DJ, disk space, the tools and the newest release', async () => {
@@ -80,12 +80,12 @@ test('--clear: the chat, Activity or played history, any or all of them, with Co
   await s.stop();
   fs.writeFileSync(path.join(s.dir, 'data', 'running.json'), JSON.stringify({ pid: process.pid, port: s.port }));
   assert.match((await s.command('--status')).stdout, /isn't running/, 'a note left behind by a Couchwave that was killed is ignored');
-  const statePath = path.join(s.dir, 'data', 'state.json'), damaged = fs.readFileSync(statePath).subarray(0, 40);
-  fs.writeFileSync(statePath, damaged);
+  const damaged = Buffer.concat([fs.readFileSync(s.dbPath).subarray(0, 100), Buffer.alloc(5000, 7)]);
+  fs.writeFileSync(s.dbPath, damaged);
   r = await s.command('--clear', 'chat');
-  assert.equal(r.status, 1, 'a state.json it can\'t read, with Couchwave off: ' + r.out);
-  assert.match(r.stdout, /Nothing was changed/);
-  assert.deepEqual(fs.readFileSync(statePath), damaged, 'the damaged file is left exactly as it was, so it can still be rescued');
+  assert.equal(r.status, 1, 'a couchwave.db it can\'t read, with Couchwave off and no backup: ' + r.out);
+  assert.match(r.stdout, /couchwave\.db is damaged .* no backup/);
+  assert.deepEqual(fs.readFileSync(s.dbPath), damaged, 'the damaged file is left exactly as it was, so it can still be rescued');
 });
 
 test('--remove-song: by queue number, link or part of the name, straight away and without a vote, with Couchwave on or off', async () => {
@@ -130,11 +130,10 @@ test('a command that goes wrong says so in plain words; one the server can\'t ta
   assert.ok((await s.state()).chat.some(m => m.text === 'still here'), 'not done, over and over');
   assert.equal(s.logText().match(/ignoring a command/g).length, 1, 'said once');
   assert.equal((await s.command('--status')).status, 0, 'other commands still work');
-  const key = path.join(s.dir, 'data', 'login-key');
   await s.stop();
-  fs.rmSync(key);
-  fs.mkdirSync(key);
+  s.db(d => d.exec('ALTER TABLE kept RENAME TO away'));
   const r = await s.command('--logout-everyone');
+  s.db(d => d.exec('ALTER TABLE away RENAME TO kept'));
   assert.equal(r.status, 1);
   assert.match(r.stdout, /^That didn't work \(.+\)\. Nothing was changed\.\s*$/);
   assert.equal(r.stderr, '', 'no stack trace');
@@ -148,7 +147,7 @@ test('--stop: saves everything and stops; under systemd it says to use systemctl
   assert.equal(r.status, 0, r.out);
   assert.match(r.stdout, /^Done: Couchwave has stopped, and everything is saved\./);
   assert.equal(await exited, 0, 'it stopped by itself, on purpose');
-  assert.ok(fs.readFileSync(s.statePath, 'utf8').includes('saved before stopping'));
+  assert.ok(JSON.stringify(s.saved()).includes('saved before stopping'));
   assert.ok(fs.existsSync(path.join(s.dir, 'data', 'stop')), 'a note for start.cmd not to start it again');
   r = await s.command('--stop');
   assert.deepEqual([r.status, r.stdout.trim()], [0, 'Couchwave isn\'t running.']);

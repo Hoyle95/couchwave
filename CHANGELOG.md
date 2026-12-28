@@ -31,6 +31,11 @@ Changes to Couchwave, newest first. "Unreleased" is what's been added since the 
 - **`youtubeCookies` is now called `videoCookies`.** The old name still works, so there's nothing to change.
 - **Changes reach everyone's page faster**: each one is sent straight to every open page, and only what's different, instead of
   every page asking for it. Open pages ask the server for news a third as often.
+- **Everything Couchwave remembers is now in one file, `data/couchwave.db`.** Yours moves over by itself, and the old files stay for a day in
+  case you go back. Only what changed is written, a power cut can't leave half of it, and a damaged file is replaced by the newest daily
+  backup. See [Your data](docs/INSTALL.md#your-data).
+- **Couchwave needs Node.js 22.13 or newer** (it was 22). With an older one, updating says it didn't start and changes nothing: update
+  Node.js, then try again.
 
 ### Fixed
 

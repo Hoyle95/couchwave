@@ -1,7 +1,7 @@
 # Working on Couchwave
 
 Couchwave is a self-hosted "watch videos together" server for small groups of friends. It runs on Node.js
-with yt-dlp and ffmpeg, and has no npm packages and no database: keep it that way. What's where in the code is
+with yt-dlp and ffmpeg, and has no npm packages: keep it that way. What it remembers is in one file, with the database built into Node. What's where in the code is
 in [docs/FEATURES.md](docs/FEATURES.md#for-developers); how people install and run it is in
 [docs/INSTALL.md](docs/INSTALL.md).
 
@@ -21,6 +21,8 @@ in [docs/FEATURES.md](docs/FEATURES.md#for-developers); how people install and r
   The room's shared state lives on `room` in `lib/room.js`.
 - Only `lib/status.js` changes a song's `status`. Start programs for a song with its job's `job.run(…)`, so they stop
   with it, and check `job.over` when one ends.
+- Everything remembered goes through `lib/store.js`. To change how it's kept, raise `FORMAT` and convert older ones when it
+  opens: people skip versions. In a test, `s.saved()` reads it, and `initial` still starts from an old `state.json`, on purpose.
 - The page's security policy blocks inline scripts: give an element `data-click="name"` (or `data-submit`,
   `data-dblclick`, `data-enter`) and add `name` to `ACTIONS` in `public/js/app.js`.
 - The page's scripts in `public/js/` are plain scripts sharing one scope, loaded in order by `index.html`

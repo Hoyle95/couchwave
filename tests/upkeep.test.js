@@ -52,8 +52,8 @@ test('while nothing changes, open pages aren\'t told to ask for news (the room i
   let before;
   await waitFor(async () => {
     before = told;
-    const savedAt = fs.statSync(s.statePath).mtimeMs;
-    await waitFor(() => fs.statSync(s.statePath).mtimeMs > savedAt, 5000, 'a save');
+    const savedAt = fs.statSync(s.dbPath).mtimeMs;
+    await waitFor(() => fs.statSync(s.dbPath).mtimeMs > savedAt, 5000, 'a save');
     await sleep(1000);
     return told === before;
   }, 15000, 'a second with saves in it and no news (once starting up is over)');
@@ -96,7 +96,7 @@ test('when starting: the tools are checked, and a missing one is named in the lo
   fs.rmSync(fakes, { recursive: true, force: true });
 });
 
-test('a damaged state.json: unreadable, it\'s kept aside and Couchwave starts afresh; with odd parts, what makes sense is kept and ids are never reused', async () => {
+test('a damaged state.json from an older version: unreadable, it\'s kept aside and Couchwave starts afresh; with odd parts, what makes sense is kept and ids are never reused', async () => {
   const s = await start({ expectProblems: /state\.json/ });
   await s.stop();
   fs.writeFileSync(s.statePath, '{ "queue": [ broken');
@@ -157,7 +157,7 @@ test('leftover downloads are cleared away; the files of songs still queued or pl
   });
   const dl = path.join(s.dir, 'data', 'downloads');
   await waitFor(() => !['77-1700000000000.mp4', '77-1700000000000.m4a', 'stray.mp4.part'].some(f => fs.existsSync(path.join(dl, f))), 3000, 'the leftovers to go');
-  const saved = JSON.parse(fs.readFileSync(s.statePath, 'utf8'));
+  const saved = s.saved();
   for (const q of [saved.current, ...saved.queue]) assert.ok(fs.existsSync(path.join(dl, path.basename(q.file))), `${q.title}: kept`);
   const failed = await start({ initial: { ...playing, queue: [song(3, 'Failed', 'Zed', { status: 'failed', error: 'Unavailable', tries: 3, file: 'failed-3.mp4' })] } });
   await waitFor(() => !fs.existsSync(path.join(failed.dir, 'data', 'downloads', 'failed-3.mp4')), 3000, 'a failed song\'s file to go');
@@ -224,7 +224,7 @@ test('a newer Couchwave: Activity says so once (not after every restart); nothin
     await s.restart();
     await waitFor(async () => (await told(s)).length, 5000, 'Activity to say so');
     assert.deepEqual(await told(s), [`server: a newer Couchwave is out: v98.0.0-beta (this is v${version}). Whoever runs it can update with node server.js --update (or update.cmd on Windows)`], 'the newest that isn\'t a draft');
-    await waitFor(() => fs.readFileSync(s.statePath, 'utf8').includes('"newestTold":"v98.0.0-beta"'), 3000, 'it to be saved');
+    await waitFor(() => JSON.stringify(s.saved()).includes('"newestTold":"v98.0.0-beta"'), 3000, 'it to be saved');
     await s.restart();
     const n = asked;
     await waitFor(() => asked > n, 5000, 'the check after the restart');
@@ -256,8 +256,8 @@ test('a backup of the accounts, logins, queue and settings once a day, keeping t
   const s = await start({ env: { COUCHWAVE_TIME_SCALE: '0.01' }, expectProblems: /backing up failed/ });
   await s.state();
   const backups = path.join(s.dir, 'data', 'backups'), day = path.join(backups, today());
-  await waitFor(() => fs.existsSync(path.join(day, 'state.json')), 5000, 'today\'s backup');
-  for (const f of ['state.json', 'config.json']) assert.ok(fs.existsSync(path.join(day, f)), f);
+  await waitFor(() => fs.existsSync(path.join(day, 'couchwave.db')), 5000, 'today\'s backup');
+  for (const f of ['couchwave.db', 'config.json']) assert.ok(fs.existsSync(path.join(day, f)), f);
   await s.stop();
   for (let i = 1; i <= 9; i++) fs.mkdirSync(path.join(backups, `2020-01-0${i}`));
   fs.mkdirSync(path.join(backups, '2020-01-09.making'));
@@ -266,43 +266,42 @@ test('a backup of the accounts, logins, queue and settings once a day, keeping t
   const kept = fs.readdirSync(backups).sort();
   assert.equal(kept[0], '2020-01-04', 'the oldest went');
   assert.equal(kept.at(-1), today(), 'today\'s is kept');
-  await s.stop();
+  const config = path.join(s.dir, 'config.json'), settings = fs.readFileSync(config);
+  fs.rmSync(config);
+  fs.mkdirSync(config);
   fs.rmSync(day, { recursive: true });
-  const dj = path.join(s.dir, 'data', 'dj.json');
-  fs.rmSync(dj, { force: true });
-  fs.mkdirSync(dj);
-  await s.start();
-  await waitFor(() => /backing up failed: can't copy dj\.json/.test(s.logText()), 5000, 'the backup to fail');
+  await waitFor(() => /backing up failed: can't copy config\.json/.test(s.logText()), 40000, 'the backup to fail');
   await sleep(300);
   assert.deepEqual(fs.readdirSync(backups).sort(), ['2020-01-04', '2020-01-05', '2020-01-06', '2020-01-07', '2020-01-08', '2020-01-09'],
     'a backup that couldn\'t copy everything isn\'t kept as today\'s (nor half-made), and no older backup was let go for it');
   await s.stop();
-  fs.rmSync(dj, { recursive: true });
+  fs.rmSync(config, { recursive: true });
+  fs.writeFileSync(config, settings);
   await s.start();
-  await waitFor(() => fs.existsSync(path.join(day, 'state.json')), 5000, 'today\'s backup, once it can be made');
-  for (const f of ['accounts.json', 'login-key']) assert.ok(fs.existsSync(path.join(day, f)), f);
+  await waitFor(() => fs.existsSync(path.join(day, 'couchwave.db')), 5000, 'today\'s backup, once it can be made');
+  const copy = new (require('node:sqlite').DatabaseSync)(path.join(day, 'couchwave.db'), { readOnly: true });
+  assert.deepEqual(copy.prepare('SELECT name FROM accounts').all().map(r => r.name), ['alice']);
+  copy.close();
 });
 
 test('/health, for uptime monitors and Docker: OK without logging in, and a problem (503) while saving or reading accounts fails, until it\'s fixed', async () => {
-  const s = await start({ expectProblems: /save failed|accounts\.json/ });
+  const s = await start({ expectProblems: /save failed|Can't read the accounts/ });
   const health = async () => { const r = await s.get('/health', { cookie: '' }); return [r.status, r.json]; };
   assert.deepEqual(await health(), [200, { ok: true }]);
   const head = await s.req('HEAD', '/health', { cookie: '' });
   assert.deepEqual([head.status, head.body.length], [200, 0], 'HEAD works too');
-  fs.rmSync(s.statePath, { force: true });
-  fs.mkdirSync(s.statePath);
+  s.db(d => d.exec('ALTER TABLE lists RENAME TO away'));
   await s.post('/chat', { text: 'this can\'t be saved' });
-  assert.deepEqual(await health(), [503, { ok: false, problem: 'can\'t save to data/state.json: see data/server.log' }]);
+  assert.deepEqual(await health(), [503, { ok: false, problem: 'can\'t save to data/couchwave.db: see data/server.log' }]);
   const since = Date.now();
   for (let i = 0; i < 8; i++) await s.post('/pause');
   assert.ok(Date.now() - since < 2500, `while it fails, each try gives up at once, so nothing else waits (${Date.now() - since} ms)`);
-  fs.rmdirSync(s.statePath);
+  s.db(d => d.exec('ALTER TABLE away RENAME TO lists'));
   await s.post('/chat', { text: 'saved again' });
   assert.deepEqual(await health(), [200, { ok: true }], 'fixed: OK again');
-  const accounts = path.join(s.dir, 'data', 'accounts.json'), good = fs.readFileSync(accounts, 'utf8');
-  fs.writeFileSync(accounts, '{ broken');
-  assert.deepEqual(await health(), [503, { ok: false, problem: 'can\'t read data/accounts.json: see data/server.log' }]);
-  fs.writeFileSync(accounts, good);
+  s.db(d => d.exec('ALTER TABLE accounts RENAME TO away'));
+  assert.deepEqual(await health(), [503, { ok: false, problem: 'can\'t read data/couchwave.db: see data/server.log' }]);
+  s.db(d => d.exec('ALTER TABLE away RENAME TO accounts'));
   assert.deepEqual(await health(), [200, { ok: true }]);
 });
 });

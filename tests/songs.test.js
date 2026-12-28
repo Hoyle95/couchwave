@@ -11,7 +11,7 @@ const inQueue = async (s, pred) => (await s.state()).queue.find(pred);
 const search = (s, q, as) => s.post('/search', { q }, { as });
 const addFound = async (s, q) => { const { url } = (await search(s, q)).json.songs[0]; await s.post('/add', { url }); return url; };
 const downloaded = s => fs.readdirSync(path.join(s.dir, 'data', 'downloads')).filter(f => !f.startsWith('test-'));
-const saved = (s, text) => waitFor(() => fs.readFileSync(s.statePath, 'utf8').includes(text), 3000, `"${text}" to be saved`);
+const saved = (s, text) => waitFor(() => JSON.stringify(s.saved()).includes(text), 3000, `"${text}" to be saved`);
 
 describe('songs', { concurrency: AT_ONCE }, () => {
 test('a link: queued, downloaded, and its real title and channel (in any language) replace the link', async () => {
@@ -28,7 +28,7 @@ test('a link: queued, downloaded, and its real title and channel (in any languag
   for (const id of ['uni_0000001', 'tab_0000001', 'noch_000001', 'topi_000001']) await s.post('/add', { url: yt(id) });
   await waitFor(async () => (await s.state()).queue.filter(x => x.status === 'ready').length === 5, 5000, 'the other downloads');
   await saved(s, 'Some Artist"');
-  const kept = JSON.parse(fs.readFileSync(s.statePath, 'utf8')).queue.map(x => [x.title, x.channel]);
+  const kept = s.saved().queue.map(x => [x.title, x.channel]);
   assert.deepEqual(kept.slice(1), [['Café – Déjà Vu 🎵', 'Chaîne Café'], ['Left\tRight', 'Channel tab_0000001'], ['Song noch_000001', undefined], ['Song topi_000001', 'Some Artist']],
     'UTF-8 comes through right, a title can hold anything, a video without a channel has none, and YouTube\'s " - Topic" is dropped');
 });

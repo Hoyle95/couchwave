@@ -251,7 +251,7 @@ test('one person can\'t hold hundreds of songs open: past 40, the oldest is clos
 
 test('even volume: songs from before are measured 2 at a time when it starts, not all at once', async () => {
   const s = await start({ initial: { current: song(1, 'Playing', 'Alice', { duration: 10000 }), queue: Array.from({ length: 7 }, (_, i) => song(i + 2, 'Saved ' + i)) } });
-  const measured = () => JSON.parse(fs.readFileSync(s.statePath, 'utf8')).queue.filter(q => q.gain).length;
+  const measured = () => s.saved().queue.filter(q => q.gain).length;
   await waitFor(() => measured() === 7, 10000, 'all of them to be measured');
   const already = fs.readFileSync(path.join(s.dir, 'measures.log'), 'utf8').trim().split('\n').map(Number);
   assert.equal(already.length, 8);
@@ -265,7 +265,7 @@ test('even volume: every song\'s loudness is measured, and loud ones are turned 
   await s.post('/add', { url: 'https://www.youtube.com/watch?v=loud_000001' });
   const next = await waitFor(async () => { const n = (await s.state()).next; return n && n.gain !== 1 && n; }, 5000, 'the new song to be measured');
   assert.equal(next.gain, loudGain, 'about half the volume for a song at -8 LUFS (aiming for -14)');
-  await waitFor(() => { try { return JSON.parse(fs.readFileSync(s.statePath, 'utf8')).queue.some(q => q.gain === loudGain); } catch { return false; } }, 3000, 'it to be saved');
+  await waitFor(() => { try { return s.saved().queue.some(q => q.gain === loudGain); } catch { return false; } }, 3000, 'it to be saved');
   await s.restart();
   assert.equal((await s.state()).next.gain, loudGain, 'kept across a restart');
 });
@@ -283,7 +283,7 @@ test('a crash: what changed just before is saved, and server.log says what went 
   fs.writeFileSync(path.join(s.dir, 'crash-now'), '');
   assert.equal(await exited, 1, 'it stops, so start.cmd or the service starts it again');
   assert.match(s.logText(), /CRASH Error: a crash, on purpose/);
-  assert.ok(JSON.parse(fs.readFileSync(s.statePath, 'utf8')).chat.some(m => m.text === 'said just before the crash'), 'saved before stopping');
+  assert.ok(s.saved().chat.some(m => m.text === 'said just before the crash'), 'saved before stopping');
   await s.start();
   assert.ok((await s.state()).chat.some(m => m.text === 'said just before the crash'), 'still there after starting again');
   await s.stop();

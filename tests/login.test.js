@@ -2,6 +2,7 @@
 const { test, describe, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
+const { DatabaseSync } = require('node:sqlite');
 const { testServers, yt, waitFor, PASSWORD, ownPassword, run, AT_ONCE } = require('./helpers');
 
 const start = testServers({ after });
@@ -11,8 +12,7 @@ const asCookie = (auth, name = 'whatever') => `auth=${auth}; name=${encodeURICom
 const device = async (s, name) => asCookie(cookies(await join(s, { password: PASSWORD, name, own: ownPassword(name) })).auth, name);
 const DAY = 24 * 3600 * 1000;
 function sign(s, name, extra) {
-  const key = fs.readFileSync(path.join(s.dir, 'data', 'login-key'), 'utf8').trim();
-  const { salt } = JSON.parse(fs.readFileSync(path.join(s.dir, 'data', 'accounts.json'), 'utf8'))[name.toLowerCase()];
+  const { kept, accounts } = s.saved(), key = kept['login-key'], { salt } = accounts[name.toLowerCase()];
   return crypto.createHmac('sha256', key).update(`${PASSWORD}\n${name.toLowerCase()}\n${salt}${extra}`).digest('base64url');
 }
 function loginMadeAt(s, name, t, id = 'test-login') {
@@ -40,9 +40,9 @@ test('joining: the room password, then a new nickname claims it with its own pas
   assert.match(auth, /HttpOnly/);
   assert.ok(!auth.includes(PASSWORD) && !auth.includes('secret1'), 'no password in the login cookie');
   assert.equal(cookies(r).name, 'Alice', 'the name cookie (for the page to show), trimmed');
-  const file = fs.readFileSync(path.join(s.dir, 'data', 'accounts.json'), 'utf8');
+  const file = fs.readFileSync(s.dbPath, 'latin1');
   assert.ok(!file.includes('secret1') && !file.includes(PASSWORD), 'passwords are kept scrambled, never as typed');
-  assert.deepEqual([JSON.parse(file).alice.name, /^[0-9a-f]{64}$/.test(JSON.parse(file).alice.hash)], ['Alice', true]);
+  assert.deepEqual([s.saved().accounts.alice.name, /^[0-9a-f]{64}$/.test(s.saved().accounts.alice.hash)], ['Alice', true]);
 });
 
 test('a taken nickname needs its own password; capitals don\'t matter', async () => {
@@ -79,9 +79,7 @@ test('nicknames the server uses itself (like DJ) can\'t be taken, not even with 
   }
   await s.cookie('Bob');
   await s.stop();
-  const file = path.join(s.dir, 'data', 'accounts.json'), list = JSON.parse(fs.readFileSync(file, 'utf8'));
-  list.dj = { ...list.bob, name: 'DJ' };
-  fs.writeFileSync(file, JSON.stringify(list));
+  s.db(d => d.prepare('INSERT INTO accounts VALUES (?, ?)').run('dj', JSON.stringify({ ...s.saved().accounts.bob, name: 'DJ' })));
   await s.start();
   assert.equal((await join(s, { password: PASSWORD, name: 'DJ', own: ownPassword('Bob') })).status, 400, 'an old "DJ" account can\'t log in either');
 });
@@ -140,7 +138,7 @@ test('a login lasts a year from when it was last used', async () => {
   assert.equal((await s.get('/state', { cookie: asCookie(loginMadeAt(s, 'Alice', Date.now() - 366 * DAY), 'Alice') })).status, 401, 'unused for over a year');
 });
 
-test('a broken logins.json: everyone logs in again, rather than logged-out logins coming back', async () => {
+test('a broken logins.json from an older version: everyone logs in again, rather than logged-out logins coming back', async () => {
   const s = await start({ expectProblems: /logins\.json/ });
   const alice = await device(s, 'Alice');
   await s.stop();
@@ -158,23 +156,17 @@ test('--logout-everyone: old logins stop working, the passwords still work', asy
   assert.equal((await s.get('/state')).status, 401, 'old cookie refused (while the server keeps running)');
   s.forget();
   assert.equal((await s.get('/state')).status, 200, 'logging in again works');
-  const key = path.join(s.dir, 'data', 'login-key'), good = fs.readFileSync(key, 'utf8');
-  fs.writeFileSync(key, '');
-  assert.equal((await s.get('/state')).status, 200, 'a login key that reads as empty (half written) is never used: the last one stays');
-  fs.writeFileSync(key, good);
   await s.stop();
-  fs.writeFileSync(key, '');
+  s.db(d => d.exec("DELETE FROM kept WHERE name = 'login-key'"));
   await s.start();
-  assert.equal((await s.get('/state')).status, 401, 'empty when it starts: a new one is made');
-  assert.ok(fs.readFileSync(key, 'utf8').length >= 32);
+  assert.equal((await s.get('/state')).status, 401, 'none when it starts: a new one is made');
+  assert.ok(s.saved().kept['login-key'].length >= 32);
 });
 
 test('an account with a damaged salt (a bad hand edit) doesn\'t stop anyone else logging in', async () => {
   const s = await start();
   await s.cookie('Bob'); await s.cookie('Cara');
-  const file = path.join(s.dir, 'data', 'accounts.json'), list = JSON.parse(fs.readFileSync(file, 'utf8'));
-  list.bob.salt = 12345;
-  fs.writeFileSync(file, JSON.stringify(list));
+  s.changeSaved('bob', bob => { bob.salt = 12345; });
   const tries = await Promise.all(Array.from({ length: 6 }, () => join(s, { password: PASSWORD, name: 'Bob', own: ownPassword('Bob') })));
   assert.deepEqual(tries.map(t => t.status), Array(6).fill(401));
   assert.equal((await join(s, { password: PASSWORD, name: 'Cara', own: ownPassword('Cara') })).status, 204);
@@ -214,7 +206,7 @@ test('--delete-account (with Couchwave on or off): logged out at once, and whoev
 
   const caras = await s.cookie('Cara');
   await s.post('/face', { face: '🦊' }, { as: 'Cara' });
-  await waitFor(() => fs.readFileSync(s.statePath, 'utf8').includes('🦊'), 3000, 'Cara\'s picture to be saved');
+  await waitFor(() => JSON.stringify(s.saved()).includes('🦊'), 3000, 'Cara\'s picture to be saved');
   await s.stop();
   assert.equal((await admin(s, '--delete-account', 'Cara')).status, 0);
   await s.start();
@@ -253,63 +245,41 @@ test('--set-password: for a forgotten password. Old logins and password stop wor
   assert.match((await admin(s, '--delete-account', '  big al  ')).stdout, /"Big Al" is deleted/);
 });
 
-test('two changes to the accounts at once: the second waits for the first, so neither is lost; a lock left by a crash is ignored after 2 seconds', async () => {
+test('two changes to the accounts at once: the second waits for the first, so neither is lost', async () => {
   const s = await start();
   await s.cookie('Bob');
-  const file = path.join(s.dir, 'data', 'accounts.json'), lock = file + '.lock', read = () => JSON.parse(fs.readFileSync(file, 'utf8'));
-  const before = read();
-  fs.writeFileSync(lock, '');
-  const fresh = setInterval(() => fs.utimesSync(lock, new Date(), new Date()), 100);
-  let done = false;
-  const command = admin(s, '--set-password', 'Bob', 'brand-new-pw').finally(() => { done = true; });
-  await new Promise(r => setTimeout(r, 1500));
-  clearInterval(fresh);
-  assert.deepEqual([done, read().bob.hash], [false, before.bob.hash], 'it waits');
-  fs.writeFileSync(file, JSON.stringify({ ...before, cara: { ...before.bob, name: 'Cara' } }));
-  fs.rmSync(lock);
-  assert.equal((await command).status, 0);
-  assert.equal(read().cara?.name, 'Cara', 'the other change is kept');
-  assert.notEqual(read().bob.hash, before.bob.hash);
-  fs.writeFileSync(lock, '');
-  assert.equal((await admin(s, '--delete-account', 'Bob')).status, 0);
-  assert.deepEqual([!!read().bob.deleted, fs.existsSync(lock)], [true, false]);
+  const d = new DatabaseSync(s.dbPath);
+  try {
+    d.exec('BEGIN IMMEDIATE');
+    let done = false;
+    const command = admin(s, '--delete-account', 'Bob').finally(() => { done = true; });
+    d.prepare('INSERT INTO accounts VALUES (?, ?)').run('cara', JSON.stringify({ ...s.saved().accounts.bob, name: 'Cara' }));
+    await new Promise(r => setTimeout(r, 500));
+    assert.equal(done, false, 'it waits');
+    d.exec('COMMIT');
+    assert.equal((await command).status, 0);
+  } finally { d.close(); }
+  assert.deepEqual([s.saved().accounts.cara.name, !!s.saved().accounts.bob.deleted], ['Cara', true]);
 });
 
-test('a file being read by something else while it is saved (Windows refuses to replace it): the command waits a moment and it works', async () => {
-  const s = await start();
+test('a change that can\'t be saved at all: the command says nothing was changed, and nothing is; half-written files from older versions go when Couchwave starts', async () => {
+  const s = await start({ expectProblems: /save failed/ });
   await s.cookie('Bob');
-  const data = path.join(s.dir, 'data'), saving = () => fs.readdirSync(data).some(f => /^accounts\.json\..*\.tmp$/.test(f));
-  const reading = fs.openSync(path.join(data, 'accounts.json'), 'r');
-  let finished = false;
-  const letGo = (async () => {
-    while (!saving() && !finished) await new Promise(r => setTimeout(r, 1));
-    await new Promise(r => setTimeout(r, 20));
-    fs.closeSync(reading);
-  })();
-  const r = await admin(s, '--delete-account', 'Bob').finally(() => { finished = true; });
-  await letGo;
-  assert.equal(r.status, 0, r.stdout + r.stderr);
-  assert.match(r.stdout, /"Bob" is deleted/);
-  assert.ok(!saving(), 'nothing left behind');
-});
-
-test('a save that can\'t work at all: the command says nothing was changed, and leaves no half-written file; one from a save cut short goes when Couchwave starts', async () => {
-  const s = await start({ expectProblems: /accounts\.json/ });
-  await s.cookie('Bob');
-  const data = path.join(s.dir, 'data'), file = path.join(data, 'accounts.json'), halves = () => fs.readdirSync(data).filter(f => f.endsWith('.tmp'));
-  const breakIt = path.join(s.dir, 'cant-rename.js');
-  fs.writeFileSync(breakIt, `require('fs').renameSync = () => { throw Object.assign(new Error('EPERM: not permitted'), { code: 'EPERM' }); };`);
-  const r = await run(s.dir, ['--delete-account', 'Bob'], { env: { NODE_OPTIONS: `--require "${breakIt.replace(/\\/g, '/')}"` } });
-  assert.equal(r.status, 1, r.out);
-  assert.match(r.stdout, /^That didn't work \(EPERM.*\)\. Nothing was changed\.$/m);
-  assert.deepEqual(halves(), []);
-  assert.ok(!JSON.parse(fs.readFileSync(file, 'utf8')).bob.deleted, 'Bob is still there');
+  const d = new DatabaseSync(s.dbPath);
+  try {
+    d.exec('BEGIN IMMEDIATE');
+    const r = await admin(s, '--delete-account', 'Bob');
+    assert.equal(r.status, 1, r.out);
+    assert.match(r.stdout, /^That didn't work \(database is locked\)\. Nothing was changed\.$/m);
+    d.exec('ROLLBACK');
+  } finally { d.close(); }
+  assert.ok(!s.saved().accounts.bob.deleted, 'Bob is still there');
   await s.stop();
-  const old = path.join(data, 'accounts.json.123-0a1b2c3d.tmp'), fresh = path.join(data, 'state.json.456-0a1b2c3d.tmp');
+  const data = path.join(s.dir, 'data'), old = path.join(data, 'accounts.json.123-0a1b2c3d.tmp'), fresh = path.join(data, 'state.json.456-0a1b2c3d.tmp');
   for (const f of [old, fresh]) fs.writeFileSync(f, '{');
   fs.utimesSync(old, new Date(Date.now() - 120000), new Date(Date.now() - 120000));
   await s.start();
-  assert.deepEqual(halves(), [path.basename(fresh)], 'one being written right now is left alone');
+  assert.deepEqual(fs.readdirSync(data).filter(f => f.endsWith('.tmp')), [path.basename(fresh)], 'one being written right now is left alone');
   fs.rmSync(fresh);
 });
 
@@ -352,28 +322,23 @@ test('two people claiming the same new nickname at once: only one gets it', asyn
   assert.deepEqual([a.status, b.status].sort(), [204, 401], `${a.status} ${a.text} / ${b.status} ${b.text}`);
   const winner = a.status === 204 ? 'first-pw' : 'second-pw';
   assert.equal((await join(s, { password: PASSWORD, name: 'Zed', own: winner })).status, 204, 'the winner\'s password works');
-  assert.equal(Object.keys(JSON.parse(fs.readFileSync(path.join(s.dir, 'data', 'accounts.json'), 'utf8'))).filter(k => k === 'zed').length, 1);
+  assert.equal(Object.keys(s.saved().accounts).filter(k => k === 'zed').length, 1);
 });
 
-test('a broken or locked accounts file pauses logins, instead of letting anyone take any nickname', async () => {
-  const s = await start({ expectProblems: /Can't read .*accounts\.json/ });
+test('accounts that can\'t be read pause logins, instead of letting anyone take any nickname', async () => {
+  const s = await start({ expectProblems: /Can't read the accounts/ });
   const alice = cookies(await join(s, { password: PASSWORD, name: 'Alice', own: 'secret1' })).auth;
-  const file = path.join(s.dir, 'data', 'accounts.json');
-  const good = fs.readFileSync(file, 'utf8');
-  fs.writeFileSync(file, good.slice(0, 20));
+  s.db(d => d.exec('ALTER TABLE accounts RENAME TO away'));
   assert.equal((await s.get('/state', { cookie: asCookie(alice) })).status, 200, 'logged-in people carry on (the last good copy)');
-  let r = await join(s, { password: PASSWORD, name: 'Bob', own: 'bobs-pw' });
+  const r = await join(s, { password: PASSWORD, name: 'Bob', own: 'bobs-pw' });
   assert.equal(r.status, 503, 'no new nicknames meanwhile');
-  assert.match(r.text, /accounts file/);
-  assert.equal(fs.readFileSync(file, 'utf8'), good.slice(0, 20), 'the file is left alone (nothing wiped)');
-  await s.restart();
-  assert.equal((await s.get('/state', { cookie: asCookie(alice) })).status, 401);
+  assert.match(r.text, /can't read its accounts/);
   assert.equal((await join(s, { password: PASSWORD, name: 'Alice', own: 'new-pw' })).status, 503, 'Alice can\'t be claimed by someone else');
-  fs.writeFileSync(file, good);
+  s.db(d => d.exec('ALTER TABLE away RENAME TO accounts'));
   assert.equal((await join(s, { password: PASSWORD, name: 'Alice', own: 'secret1' })).status, 204, 'fixed: back to normal');
   assert.equal((await join(s, { password: PASSWORD, name: 'Bob', own: 'bobs-pw' })).status, 204);
-  assert.deepEqual(Object.keys(JSON.parse(fs.readFileSync(file, 'utf8'))).sort(), ['alice', 'bob'], 'Alice\'s account survived');
-  assert.match(fs.readFileSync(path.join(s.dir, 'data', 'server.log'), 'utf8'), /Can't read .*accounts\.json/, 'the problem is in the server log');
+  assert.deepEqual(Object.keys(s.saved().accounts).sort(), ['alice', 'bob'], 'Alice\'s account survived');
+  await s.logHas(/Can't read the accounts in data\/couchwave\.db/);
 });
 
 });

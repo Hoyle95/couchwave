@@ -90,6 +90,25 @@ class Server {
     fs.writeFileSync(path.join(this.dir, 'config.json'), JSON.stringify({ password: PASSWORD, port: this.port, ...this.config }));
   }
   logText() { try { return fs.readFileSync(this.logFile, 'utf8'); } catch { return ''; } }
+  get dbPath() { return path.join(this.dir, 'data', 'couchwave.db'); }
+  db(use) {
+    const d = new (require('node:sqlite').DatabaseSync)(this.dbPath);
+    try { d.exec('PRAGMA busy_timeout = 1000'); return use(d); } finally { d.close(); }
+  }
+  saved() {
+    return this.db(d => {
+      const kept = Object.fromEntries(d.prepare('SELECT * FROM kept').all().map(r => [r.name, JSON.parse(r.value)])), lists = { queue: [], trash: [], log: [], chat: [], history: [], playlists: [] };
+      for (const r of d.prepare('SELECT * FROM lists ORDER BY list, place').all()) lists[r.list].push(JSON.parse(r.value));
+      return { ...kept.room, ...lists, current: kept.current, colors: kept.colors, faces: kept.faces, kept, accounts: Object.fromEntries(d.prepare('SELECT * FROM accounts').all().map(r => [r.name, JSON.parse(r.value)])) };
+    });
+  }
+  changeSaved(name, change) {
+    this.db(d => {
+      const acc = JSON.parse(d.prepare('SELECT value FROM accounts WHERE name = ?').get(name).value);
+      change(acc);
+      d.prepare('INSERT OR REPLACE INTO accounts VALUES (?, ?)').run(name, JSON.stringify(acc));
+    });
+  }
   get statePath() { return path.join(this.dir, 'data', 'state.json'); }
   get logFile() { return path.join(this.dir, 'data', 'server.log'); }
   logHas(re, ms = 3000) { return waitFor(() => { try { return re.test(fs.readFileSync(this.logFile, 'utf8')); } catch { return false; } }, ms, `the log to say ${re}`); }

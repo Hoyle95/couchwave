@@ -69,7 +69,7 @@ if (-not $admin) {
 
 Step 'Checking for Node.js, yt-dlp and ffmpeg'
 Refresh-Path
-function NodeOk { (Has node) -and ([int](((node --version) -replace '^v', '').Split('.')[0]) -ge 22) }
+function NodeOk { (Has node) -and ([version]((node --version) -replace '^v', '') -ge [version]'22.13.0') }
 $needed = @()
 if (-not (NodeOk)) { $needed += 'OpenJS.NodeJS.LTS' }
 if (-not (Has yt-dlp)) { $needed += 'yt-dlp.yt-dlp' }
@@ -78,7 +78,7 @@ if (-not (Has ffmpeg)) { Install-Tool 'Gyan.FFmpeg' }
 foreach ($tool in 'node', 'yt-dlp', 'ffmpeg') {
   if (-not (Has $tool)) { throw "$tool still can't be found after installing it. Restart the PC, then run this again." }
 }
-if (-not (NodeOk)) { throw "Couchwave needs Node.js 22 or newer, and this PC still finds $(node --version) first ($((Get-Command node).Source)). Uninstall the old Node.js, then run this again." }
+if (-not (NodeOk)) { throw "Couchwave needs Node.js 22.13 or newer, and this PC still finds $(node --version) first ($((Get-Command node).Source)). Uninstall the old Node.js, then run this again." }
 Write-Host "  Node.js $(node --version), yt-dlp $(yt-dlp --version)"
 
 Step 'Downloading the newest Couchwave'

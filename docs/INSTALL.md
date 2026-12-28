@@ -1,6 +1,6 @@
 # Setup guide
 
-Couchwave needs **Node.js 22 or newer**, **yt-dlp** and **ffmpeg**. The one-line install sets it all up for you.
+Couchwave needs **Node.js 22.13 or newer**, **yt-dlp** and **ffmpeg**. The one-line install sets it all up for you.
 
 - **Install**: [one line](#one-line-install), or by hand on [Windows](#windows),
   [Linux](#linux-debian-ubuntu-raspberry-pi-os) or [Docker](#docker)
@@ -85,14 +85,14 @@ To start it with the PC, see [Keep it running](#keep-it-running).
    ```sh
    sudo apt update
    sudo apt install -y nodejs ffmpeg python3 git curl unzip
-   node --version    # needs v22 or newer
+   node --version    # needs v22.13 or newer
    mkdir -p ~/.local/bin
    curl -L https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp -o ~/.local/bin/yt-dlp
    chmod +x ~/.local/bin/yt-dlp
    export PATH="$HOME/.local/bin:$PATH"
    ```
 
-   If Node.js is older than 22, get a newer one from [nodejs.org](https://nodejs.org/en/download). On other
+   If Node.js is older than 22.13, get a newer one from [nodejs.org](https://nodejs.org/en/download). On other
    distros, install the same things with your package manager.
 
 2. Get the latest release and start it:
@@ -223,13 +223,19 @@ A GIF button beside the chat's emoji, with GIFs from [KLIPY](https://klipy.com).
 
 ## Your data
 
-Everything is in `data/`: the queue, chat, history, accounts (passwords are hashed), logins, downloads and the log.
-**To back up, copy `data/` and `config.json`.** To wipe the chat, Activity or history, see `--clear` in the
+Everything is in `data/`. The queue, chat, history, accounts (passwords are hashed) and logins are in one file there,
+`couchwave.db`. Downloads and the log are beside it.
+**To back up, stop Couchwave, then copy `data/` and `config.json`.** Or use a daily backup, which needs no stopping. To wipe the chat, Activity or history, see `--clear` in the
 [server commands](FEATURES.md#server-commands).
 
 **Daily backups** go into `data/backups/`, and the last 7 days are kept: the accounts, logins, queue, chat, history
 and `config.json`. Songs aren't in them: queued ones download again. To go back to one, stop Couchwave, copy that day's `config.json` into the Couchwave folder and the rest into
-`data/`, and start it.
+`data/`, and start it. If `couchwave.db` is ever damaged, Couchwave goes back to the newest backup by itself.
+
+**Coming from v0.8.0 or older**, everything moves into `couchwave.db` by itself the first time it starts. The files from before
+(`state.json`, `accounts.json` and so on) stay where they are for a day, then go into `data/backups/before-the-database/`.
+**To go back to an older version after that**, stop Couchwave and copy them back into `data/` first. That puts everything back to how it was
+when it moved. Delete that folder once you're happy.
 
 On Linux and Mac, only the user running Couchwave can read these files, so back them up as that user (or with
 `sudo`). Docker leaves them as they are.
@@ -378,16 +384,16 @@ If it's cut short, run it again. It doesn't work in Docker or a git copy.
   proxy sends `X-Forwarded-For`, and see [`trustProxy`](#trustproxy).
 - **"Lots of new nicknames have been made from here"**: 10 from one address in an hour. It clears after an hour or a
   restart.
-- **"Logins are paused"**: `data/accounts.json` can't be read. The log says why.
+- **"Logins are paused"**: the accounts in `data/couchwave.db` can't be read. The log says why.
 - **The log says someone came "straight from the internet over plain http"**: a router port leads straight to
   Couchwave. Close it and use Cloudflare Tunnel or Caddy.
 
 **Running it**
 
-- **Won't start**: usually a broken `config.json`, or a port already in use (pick another `port`).
+- **Won't start**: usually a broken `config.json`, a Node.js older than 22.13, or a port already in use (pick another `port`).
 - **A command says Couchwave "didn't answer within 10 seconds"**: run it in the Couchwave folder, as the user
   Couchwave runs as.
-- **The queue, chat and history are suddenly empty**: `data/state.json` couldn't be read. The old one is kept beside
-  it as `state.json.broken-…`.
+- **Everyone has to log in again, and the newest messages are missing**: `data/couchwave.db` was damaged, so Couchwave went
+  back to its newest daily backup. The damaged file is kept beside it as `couchwave.db.broken-…`.
 - **For an uptime monitor**: `/health` answers `{"ok":true}`, or 503 while Couchwave can't save its data or read its
   accounts. It says nothing else about your room.

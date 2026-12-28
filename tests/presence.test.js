@@ -21,7 +21,7 @@ async function openEvents(s, as, cookie) {
 const servers = testServers({ after });
 const start = () => servers({ initial: { here: {} } });
 const comings = async s => (await s.log()).filter(l => /joined|left/.test(l)).sort();
-const saved = (s, ...names) => waitFor(() => { try { const h = JSON.parse(fs.readFileSync(s.statePath, 'utf8')).here || {}; return names.every(n => n in h); } catch { return false; } }, 3000, 'who\'s here to be saved');
+const saved = (s, ...names) => waitFor(() => { try { const h = s.saved().here || {}; return names.every(n => n in h); } catch { return false; } }, 3000, 'who\'s here to be saved');
 
 describe('joined / left', { concurrency: AT_ONCE }, () => {
   test('opening the page: "joined" and in the online list; reloading, or closing one of two tabs, isn\'t leaving', async () => {
@@ -112,7 +112,7 @@ describe('joined / left', { concurrency: AT_ONCE }, () => {
     await s.state('Alice'); await s.state('Bob');
     await saved(s, 'Alice', 'Bob');
     await s.stop();
-    const state = JSON.parse(fs.readFileSync(s.statePath, 'utf8'));
+    const state = s.saved();
     assert.equal(typeof state.here.Alice, 'number', 'saved with when each was last seen');
     const twoHoursAgo = Date.now() - 2 * 3600 * 1000;
     state.here = { Alice: twoHoursAgo, Bob: twoHoursAgo + 5000 };

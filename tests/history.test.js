@@ -24,7 +24,7 @@ test('only the last 100 are kept, and they survive a restart', async () => {
   assert.equal(st.history.length, 100);
   assert.equal(st.history[1].title, 'Old 0');
   assert.equal(st.history.at(-1).title, 'Old 98', 'the oldest one dropped off');
-  await waitFor(() => fs.readFileSync(s.statePath, 'utf8').includes('"Newest"'), 3000, 'it to be saved');
+  await waitFor(() => JSON.stringify(s.saved()).includes('"Newest"'), 3000, 'it to be saved');
   await s.restart();
   st = await s.state();
   assert.equal(st.history.length, 100);

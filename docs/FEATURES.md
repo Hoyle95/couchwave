@@ -67,7 +67,7 @@
 
 **Hosting**
 
-- **Runs on your own computer** with just Node.js, yt-dlp and ffmpeg: no database, no npm packages, no account anywhere.
+- **Runs on your own computer** with just Node.js, yt-dlp and ffmpeg: no database to set up, no npm packages, no account anywhere.
 - **Easy to share**: the first start shows the address, the one for friends at home, and the room password.
 - **Gentle on your connection**: videos are sent at a steady pace, the sound only once, only songs near the top of the queue download ahead,
   and a phone in your pocket gets just the sound. You [choose the limits](INSTALL.md#settings).
@@ -143,6 +143,7 @@ The DJ:
 | `lib/songs.js` | Adding songs (links, playlists, searches), queue order, removing and votes to remove. |
 | `lib/live.js` | What pages see. Each change goes straight to every open page, and only what's different. A page that missed something is told to ask for it. |
 | `lib/status.js` | Where each song is: waiting, downloading, ready or failed. Only this file changes it, and stopping a song stops every program started for it. |
+| `lib/store.js` | Everything that's remembered, in `data/couchwave.db` (Node's own SQLite). Only what changed is written, and the files from v0.8.0 and older are brought in. |
 | `lib/sites/` | One file for each site: its links, search, name and logo. The page's lists of sites are filled from these (`all.js`). |
 | `lib/sites.js`, `lib/uploads.js` | What all sites share: whether a link is allowed and whose it is; and files people add. |
 | `lib/downloads.js` | Reading videos' details with yt-dlp, downloading, converting, loudness, retries, the site's pushback and disk space. |

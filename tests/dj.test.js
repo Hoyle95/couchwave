@@ -126,7 +126,7 @@ describe('the DJ', { concurrency: AT_ONCE }, () => {
     const s = await start({ here: { Alice: longAgo }, history: [played] });
     fs.writeFileSync(path.join(s.dir, 'data', 'dj.json'), '{"on":true}');
     await s.restart();
-    const queue = () => JSON.parse(fs.readFileSync(s.statePath, 'utf8')).queue;
+    const queue = () => s.saved().queue;
     await s.later(12);
     assert.ok(!fs.existsSync(path.join(s.dir, 'mix-requests.log')), 'YouTube isn\'t asked for anything');
     assert.deepEqual(queue(), []);
@@ -291,7 +291,7 @@ describe('the DJ', { concurrency: AT_ONCE }, () => {
     const s = await start({ here: {}, history: [djSong, bobSong] });
     const like = (as, h, yes = true) => s.post('/like', { url: h.url, t: h.t, like: yes }, { as });
     const seenBy = async (as, url) => (await s.state(as)).history.find(h => h.url === url);
-    const saved = url => JSON.parse(fs.readFileSync(s.statePath, 'utf8')).history.find(h => h.url === url).likedBy;
+    const saved = url => s.saved().history.find(h => h.url === url).likedBy;
 
     await like('Alice', bobSong);
     assert.equal(saved(bobSong.url), undefined, 'people\'s own songs have no thumbs-up');
