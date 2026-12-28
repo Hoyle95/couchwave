@@ -47,6 +47,7 @@
   <!-- sites: logos -->
   <symbol id="i-file" viewBox="0 0 24 24"><path d="M11 5.400 8.700 7.700a1 1 0 0 1-1.400-1.400l4-4a1 1 0 0 1 1.400 0l4 4a1 1 0 0 1-1.400 1.400L13 5.400V15a1 1 0 1 1-2 0zM4 14a1 1 0 0 1 1 1v4h14v-4a1 1 0 1 1 2 0v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1z"/></symbol>
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M11 5a1 1 0 1 1 2 0v6h6a1 1 0 1 1 0 2h-6v6a1 1 0 1 1-2 0v-6H5a1 1 0 1 1 0-2h6z"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></symbol>
   <symbol id="i-search" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M10.5 3a7.5 7.5 0 0 1 6 12l4.2 4.3a1 1 0 0 1-1.4 1.4L15 16.5A7.5 7.5 0 1 1 10.5 3zm0 2a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11z"/></symbol>
   <symbol id="i-thumb" viewBox="0 0 24 24"><path d="M2 10.5A1.5 1.5 0 0 1 3.5 9H6v12H3.5A1.5 1.5 0 0 1 2 19.5zM8 9.6l4.2-6.3a1.6 1.6 0 0 1 2.9 1.1L14.4 8H19a2.5 2.5 0 0 1 2.4 3.2l-2.1 7.5A3 3 0 0 1 16.4 21H8z"/></symbol>
   <symbol id="i-info" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20zm0 2a8 8 0 1 0 0 16 8 8 0 0 0 0-16z"/><circle cx="12" cy="7.900" r="1.300"/><rect x="11" y="10.500" width="2" height="6.800" rx="1"/></symbol>
@@ -112,14 +113,15 @@
 <!-- ---------- Search results ---------- -->
 <div id="findModal" class="modal" hidden>
   <div class="card modal-card find-card" role="dialog" aria-modal="true" aria-labelledby="findTitle">
-    <h3 id="findTitle">Pick songs</h3>
     <form id="findForm">
       <input id="findText" placeholder="Search again…" aria-label="Search again" maxlength="150" autocomplete="off" enterkeyhint="search">
       <button title="Search" aria-label="Search"><svg><use href="#i-search"/></svg></button>
+      <button id="findClose" type="button" class="ghost" title="Close" aria-label="Close"><svg><use href="#i-close"/></svg></button>
     </form>
     <div id="findSites" role="group" aria-label="Where to search">
       <!-- sites: search -->
     </div>
+    <h3 id="findTitle">Pick songs</h3>
     <div id="findList" aria-live="polite"></div>
     <div class="modal-btns find-btns">
       <button id="findCancel" type="button" class="ghost">Cancel</button>
@@ -246,8 +248,12 @@
           <input id="seek" type="range" min="0" max="0" step="0.1" value="0" disabled title="Only whoever added the song can move through it">
           <button id="skipBtn" class="ghost" data-click="skip" aria-pressed="false" title="Vote to skip this song"><svg><use href="#i-skip"/></svg> <span id="skipText">Skip</span></button>
           <div class="vol" title="Your volume only">
-            <button id="muteBtn" class="iconbtn" data-click="toggleMute" title="Mute / unmute (just you)"><svg><use href="#i-vol"/></svg></button>
-            <input id="vol" type="range" min="0" max="1" step="0.01">
+            <button id="muteBtn" class="iconbtn" data-click="volumeBtn" title="Volume (just you)" aria-label="Volume"><svg><use href="#i-vol"/></svg></button>
+            <div id="volBox">
+              <button id="volMute" class="iconbtn" data-click="toggleMute" title="Mute / unmute (just you)" aria-label="Mute"></button>
+              <input id="vol" type="range" min="0" max="1" step="0.01" aria-label="Volume">
+              <output id="volNum"></output>
+            </div>
           </div>
           <button id="audioBtn" class="iconbtn" data-click="toggleAudioOnly" aria-pressed="false" aria-label="Audio only"><svg><use href="#i-headphones"/></svg></button>
           <button id="chatBtn" class="iconbtn fsOnly" data-click="toggleChat" aria-pressed="true" title="Hide chat" aria-label="Hide chat"><svg><use href="#i-chat"/></svg></button>

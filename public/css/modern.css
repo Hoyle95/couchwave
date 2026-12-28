@@ -86,8 +86,6 @@ body.fs { --rail: clamp(280px, 24vw, 480px); }
 @media (max-width: 520px) {
   body:not(.fs) #time { min-width: 0; }
   body:not(.fs) #skipBtn { padding: 9px 12px; font-size: 14px; }
-  body:not(.fs) .vol { flex: 1; }
-  body:not(.fs) #vol { flex: 1; width: 0; }
 }
 
 /* ---------- People and chat: one panel ---------- */

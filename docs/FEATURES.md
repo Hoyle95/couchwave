@@ -48,9 +48,10 @@
   to the end. Once you've gone, anyone can. The DJ's songs can only be moved by someone who's alone.
 - **Even volume**: loud songs are turned down to match the rest.
 - **Full screen like Twitch**: the video edge to edge, with the chat alongside or hidden.
-- **Works on phones**: plays with the screen locked, installs as an app, and has an audio-only mode to save data. With
-  the phone locked, the next song didn't always start. This version should fix that:
-  [tell us](https://github.com/Hoyle95/couchwave/issues) if it still happens.
+- **Works on phones**: plays with the screen locked, installs as an app, and has an audio-only mode to save data. The
+  speaker opens a wide volume bar, and the Back button closes a pop-up. With the phone locked or
+  another app open, the music should carry on, but some phones may still stop it. If yours does, set your browser's battery use
+  to "Optimised" or "Unrestricted" in Android's settings. Opening the page starts it again.
 - **Four themes, each in light and dark**: Modern, Lava lamp (see-through panels over moving lava, in any colour
   you pick), Cinema, and Legacy (the look before Modern). Pick with the button at the top right; each browser remembers its own.
 

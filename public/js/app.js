@@ -9,6 +9,7 @@ function updatePage(s) {
   if (!updatedAt) { updatedAt = Date.now(); songThen = song; }
   const busy = $('chatText').value || $('url').value || document.body.classList.contains('fs')
     || document.querySelector('.pop:not([hidden]), .modal:not([hidden])') || (song !== null && song === songThen);
+  if (document.hidden && song !== null) return;
   if (!busy || Date.now() - updatedAt > LATEST) location.reload();
 }
 
@@ -180,6 +181,7 @@ function show(s, took) {
     if (playingId) {
       if (!a.paused && !heldLocally) playSilence(); else clearPlayer();
     }
+    waitingFor = null;
     seek.max = 0; seek.value = 0; showTime(0); paint(seek);
     seek.disabled = true;
     return;
@@ -268,7 +270,7 @@ setInterval(() => { stillLive(); if (!live() || Date.now() - lastPoll > CHECK_EV
 // ---------- Buttons and forms ----------
 const ACTIONS = {
   add, showAddHelp, pickFile, cancelUpload, join, logout, sendChat, skip, toggleAudioOnly, toggleChat, toggleChatMute, toggleColorPop, toggleEmoji, toggleGifs,
-  toggleFs, toggleMute, togglePause, toggleReactPop, toggleThemePop, pickLook, pickMode, unmute, showChatTab, showLogTab,
+  toggleFs, toggleMute, togglePause, toggleReactPop, toggleThemePop, volumeBtn, pickLook, pickMode, unmute, showChatTab, showLogTab,
   togglePw: (e, el) => togglePw(el),
   copyNow: (e, el) => copyLink(nowUrl, el),
 };

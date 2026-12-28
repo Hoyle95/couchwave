@@ -109,12 +109,35 @@ function toggleAudioOnly() {
   else if (playingId) { loadVideo(playingId); v.currentTime = a.currentTime; if (!a.paused) playVideo(); }
 }
 drawAudioOnly();
-function pauseBoth() { markOurPause(); a.pause(); v.pause(); }
+function pauseBoth() { markOurPause(); a.pause(); v.pause(); neverSilent(false); tellPhone('paused'); }
+
+// ---------- A phone that hears "paused" while the page is in the background soon freezes it, even if the sound comes back: only a real pause says so at once ----------
+const HOLD_ON = 2 * 60000;
+let holdingOn = null;
+function tellPhone(state) {
+  clearTimeout(holdingOn);
+  try { navigator.mediaSession.playbackState = state; } catch {}
+}
+function interrupted() {
+  if (!document.hidden) return tellPhone('paused');
+  clearTimeout(holdingOn);
+  holdingOn = setTimeout(() => { if (a.paused) tellPhone('paused'); }, HOLD_ON);
+}
+
+// ---------- A phone silences a page in the background once its sound stops, even between two songs: a second, silent sound never stops ----------
+const touch = matchMedia('(hover: none)'), quiet = new Audio();
+quiet.loop = true;
+function neverSilent(on) {
+  if (!on) return quiet.pause();
+  if (!touch.matches || !quiet.paused) return;
+  if (!quiet.src) quiet.src = SILENCE;
+  quiet.play().catch(() => {});
+}
 
 // ---------- Keeping the picture with the sound: a slightly different speed when it's a little out; far out, it waits for the sound or jumps to it ----------
 const FAR_OUT = 0.5, OUT = 0.04, IN_STEP = 0.015, LONGEST_WAIT = 10;
 let waiting = false, seekingSince = 0, seekTook = 0, jumps = 0, nextJump = 0;
-const setSpeed = pace => { const speed = pace * a.playbackRate; if (v.playbackRate !== speed) v.playbackRate = speed; };
+const setSpeed = pace => { if (v.playbackRate !== pace) v.playbackRate = pace; };
 const loaded = t => { for (let i = 0; i < v.buffered.length; i++) if (v.buffered.start(i) <= t && v.buffered.end(i) > t + 0.5) return true; return false; };
 function waitForSound(on) {
   if (waiting === on) return;
@@ -138,7 +161,7 @@ function syncVideo() {
   if (waiting) { if (!v.paused) v.pause(); return; }
   if (out <= FAR_OUT) {
     jumps = 0;
-    const pace = v.playbackRate / a.playbackRate, catchingUp = Math.abs(pace - 1) > 0.01 && out > IN_STEP && behind > 0 === pace > 1;
+    const pace = v.playbackRate, catchingUp = Math.abs(pace - 1) > 0.01 && out > IN_STEP && behind > 0 === pace > 1;
     return setSpeed(out > OUT || catchingUp ? 1 + Math.sign(behind) * (out > 0.2 ? 0.1 : 0.05) : 1);
   }
   if (behind < 0 && behind >= -LONGEST_WAIT && (soundLoading || !loaded(now))) return waitForSound(true);
@@ -147,21 +170,23 @@ function syncVideo() {
   else if (Date.now() >= nextJump) jumpTo(now + seekTook);
 }
 
-// ---------- Keeping the sound with everyone else's: a little faster or slower until it's back with the room ----------
-const BEHIND_ROOM = 0.6, WITH_ROOM = 0.1;
-let roomClock = null;
+// ---------- Keeping the sound with everyone else's: it skips to where the room is, never plays faster or slower ----------
+const TOO_FAR = 1, LINE_UP = 0.25;
+let roomClock = null, lineUp = false, skips = 0, nextSkip = 0;
 function heardFromRoom(s, took) {
   if (took > 600 || !s.current || s.paused) { if (!s.current || s.paused) roomClock = null; return; }
   roomClock = { id: s.current.id, at: s.elapsed + took / 2000, t: performance.now() };
 }
+const hasSound = t => { for (let i = 0; i < a.buffered.length; i++) if (a.buffered.start(i) <= t && a.buffered.end(i) > t + 1) return true; return false; };
 function syncSound() {
-  let pace = 1;
-  if (roomClock && roomClock.id === playingId && !seeking && !a.seeking && a.readyState > 2) {
-    const gap = roomClock.at + (performance.now() - roomClock.t) / 1000 - a.currentTime, out = Math.abs(gap);
-    if (out < 3.5 && (out > BEHIND_ROOM || (a.playbackRate !== 1 && out > WITH_ROOM && gap > 0 === a.playbackRate > 1))) pace = gap > 0 ? 1.04 : 0.96;
-  }
-  if (a.playbackRate !== pace) a.playbackRate = pace;
+  if (!roomClock || roomClock.id !== playingId || seeking || a.seeking || a.readyState < 3) return;
+  const room = roomClock.at + (performance.now() - roomClock.t) / 1000, out = Math.abs(room - a.currentTime);
+  if (lineUp && out <= LINE_UP) lineUp = false;
+  if (out <= (lineUp ? LINE_UP : TOO_FAR) || Date.now() < nextSkip || !hasSound(room)) return;
+  if (lineUp) lineUp = false; else nextSkip = Date.now() + Math.min(120000, 10000 * 2 ** skips++);
+  a.currentTime = room;
 }
+a.addEventListener('playing', () => { if (lineUp && roomClock?.id !== playingId) poll(); });
 
 function tryPlay() {
   playVideo();
@@ -176,8 +201,10 @@ function unmute() {
   if (!serverPaused) tryPlay();
 }
 
-a.onpause = () => { if (Date.now() - ourPauseAt > 1000 && !a.ended && !serverPaused) { heldLocally = true; v.pause(); } };
-a.onplay = () => { heldLocally = false; };
+let cutOff = false;
+const changingOver = () => document.hidden && (silent || !!waitingFor || a.readyState < 3 || Date.now() - movedAt < 20000);
+a.onpause = () => { if (Date.now() - ourPauseAt > 1000 && !a.ended && !serverPaused) { cutOff = changingOver(); heldLocally = true; v.pause(); neverSilent(false); interrupted(); } };
+a.onplay = () => { heldLocally = cutOff = false; neverSilent(true); tellPhone('playing'); };
 
 // ---------- Song changes that survive a locked phone ----------
 let upNext = null;
@@ -185,7 +212,7 @@ let endedId = null;
 let silent = false;
 
 const SILENCE = (() => {
-  const n = 8000, b = new Uint8Array(44 + n), d = new DataView(b.buffer);
+  const n = 240000, b = new Uint8Array(44 + n), d = new DataView(b.buffer);
   const w = (o, s) => [...s].forEach((c, i) => (b[o + i] = c.charCodeAt(0)));
   w(0, 'RIFF'); d.setUint32(4, 36 + n, true); w(8, 'WAVE'); w(12, 'fmt ');
   d.setUint32(16, 16, true); d.setUint16(20, 1, true); d.setUint16(22, 1, true);
@@ -196,15 +223,19 @@ const SILENCE = (() => {
 
 let videoRetries = 0, audioRetries = 0, movedAt = 0;
 function startTrack(item, at, play) {
+  if (play && item.id !== playingId && waitForAllOfIt(item, at)) return;
+  waitingFor = null;
   if (item.id !== playingId) { videoRetries = 0; audioRetries = 0; }
   playingId = item.id; silent = false; movedAt = Date.now();
+  lineUp = at > 1; skips = 0; nextSkip = 0;
   markOurPause();
   a.loop = false;
-  a.src = '/audio/' + item.id;
+  a.src = soundOf(item.id);
   if (at > 5 && !audioOnly && !document.hidden) loadVideoAfterSound(item.id); else loadVideo(document.hidden ? null : item.id);
   a.currentTime = v.currentTime = at;
   songGain = item.gain ?? 1; applyVolume();
   setMediaSession(item);
+  if (item.duration) { seek.max = item.duration; seek.value = at; showTime(at); paint(seek); }
   if (play) tryPlay();
 }
 function playSilence() {
@@ -215,28 +246,87 @@ function playSilence() {
   try { navigator.mediaSession.metadata = new MediaMetadata({ title: 'Waiting for the next song…', album: 'Couchwave' }); } catch {}
 }
 function clearPlayer() {
+  waitingFor = null;
+  neverSilent(false); tellPhone('none');
   playingId = null; silent = false;
   markOurPause();
   for (const m of [v, a]) { m.removeAttribute('src'); m.load(); }
 }
-// ---------- Loading the start of the next song, just before this one ends ----------
-const NEXT_EARLY = 25;
-let nextLoaded = null;
-function loadNextStart() {
-  if (!upNext || upNext.id === nextLoaded || upNext.id === playingId || a.paused || a.readyState < 4 || !(a.duration - a.currentTime < NEXT_EARLY)) return;
-  nextLoaded = upNext.id;
-  const length = upNext.duration || 0;
-  const get = (kind, bytes) => fetch(`/${kind}/${upNext.id}`, { headers: { Range: `bytes=0-${Math.round(bytes) - 1}` } }).then(r => r.arrayBuffer()).catch(() => {});
-  const picture = !audioOnly && !document.hidden;
-  get('audio', 300e3 + length * 180).then(() => { if (picture) get('video', 1.2e6 + length * 250); });
+// ---------- Loading the next song before this one ends: all of its sound, so a locked phone needs no network to go on, and the start of its picture ----------
+const NEXT_EARLY = 25, KEEP_WHOLE = 20 * 60, KEEP_WHOLE_LOCKED = 3 * 3600, SENT_AT = 3;
+let nextLoaded = null, nextSound = null, soundNow = null, wontLoad = null, waitingFor = null;
+const inMemory = id => (soundNow?.id === id && soundNow.url) || (nextSound?.id === id && nextSound.url);
+function soundOf(id) {
+  if (soundNow && soundNow.id !== id) { URL.revokeObjectURL(soundNow.url); soundNow = null; }
+  if (nextSound?.id === id) { if (nextSound.url) { soundNow = nextSound; nextSound = null; } else dropNextSound(); }
+  return soundNow && !audioRetries ? soundNow.url : '/audio/' + id;
 }
-a.onended = () => {
+function dropNextSound() {
+  if (!nextSound) return;
+  nextSound.stop.abort();
+  if (nextSound.url) URL.revokeObjectURL(nextSound.url);
+  nextSound = null;
+}
+function loadWhole(id, then = () => {}) {
+  if (nextSound?.id === id) return;
+  dropNextSound();
+  const mine = nextSound = { id, stop: new AbortController(), url: null };
+  fetch(`/audio/${id}?ahead`, { signal: mine.stop.signal, cache: 'no-store' }).then(async r => {
+    if (!r.ok) throw new Error(r.status);
+    then();
+    const sound = await r.blob();
+    if (nextSound === mine) mine.url = URL.createObjectURL(sound);
+  }).catch(() => { if (nextSound === mine) { nextSound = null; wontLoad = id; } }).then(startWaiting);
+}
+function loadNextStart() {
+  if (!upNext || silent || upNext.id === playingId || a.paused) return;
+  const { id, duration: length = 0 } = upNext, locked = document.hidden;
+  const whole = length > 0 && length <= (locked ? KEEP_WHOLE_LOCKED : KEEP_WHOLE), what = `${id} ${whole}`;
+  if (what === nextLoaded || nextLoaded === `${id} true`) return;
+  const early = locked || (touch.matches && a.readyState === 4 && a.currentTime > 5 && length <= KEEP_WHOLE);
+  if (!(early && whole) && (a.readyState < 4 || !(a.duration - a.currentTime < NEXT_EARLY + (whole ? length / SENT_AT : 0)))) return;
+  nextLoaded = what;
+  const start = (kind, bytes) => fetch(`/${kind}/${id}`, { headers: { Range: `bytes=0-${Math.round(bytes) - 1}` } }).then(r => r.arrayBuffer()).catch(() => {});
+  const picture = () => { if (!audioOnly && !document.hidden) start('video', 1.2e6 + length * 250); };
+  if (whole) loadWhole(id, picture);
+  else { dropNextSound(); start('audio', 300e3 + length * 180).then(picture); }
+}
+
+// ---------- A locked phone stops a song that still needs the network: play silence until all of it is here, then start where the room is ----------
+function waitForAllOfIt(item, at) {
+  if (!document.hidden || inMemory(item.id) || wontLoad === item.id || !(item.duration <= KEEP_WHOLE_LOCKED)) return false;
+  waitingFor = { item, at, t: performance.now() };
+  playSilence();
+  loadWhole(item.id);
+  return true;
+}
+function wakeUp() {
+  audioRetries = videoRetries = 0;
+  wontLoad = null;
+  if (cutOff) heldLocally = cutOff = false;
+  if (waitingFor) return startWaiting();
+  if (!playingId || serverPaused || heldLocally) return;
+  if (a.error || (!a.paused && a.readyState < 3)) playingId = null; else if (a.paused && !a.ended) tryPlay();
+}
+function startWaiting() {
+  if (!waitingFor) return;
+  const { item, at, t } = waitingFor;
+  if (document.hidden && !inMemory(item.id) && wontLoad !== item.id) return;
+  startTrack(item, at + (performance.now() - t) / 1000, true);
+}
+const JUST_BEFORE = 0.4;
+function goOnWhileLocked() {
+  if (document.hidden && !a.paused && !silent && upNext && nextSound?.url && nextSound.id === upNext.id && a.duration - a.currentTime < JUST_BEFORE) songOver();
+}
+a.onended = songOver;
+function songOver() {
   endedId = playingId;
   if (upNext && upNext.id !== playingId) startTrack(upNext, 0, true);
   else playSilence();
   poll();
-};
+}
 document.addEventListener('visibilitychange', () => {
+  if (document.hidden) loadNextStart(); else wakeUp();
   if (document.hidden || !playingId || audioOnly) return;
   if (!v.getAttribute('src')) loadVideo(playingId);
   v.currentTime = a.currentTime;
@@ -272,7 +362,25 @@ function toggleMute() {
     try { localStorage.setItem('muted', '1'); } catch {}
   }
 }
-a.onvolumechange = () => ($('muteBtn').innerHTML = icon(a.muted || a.volume === 0 ? 'mute' : 'vol'));
+function drawVolume() {
+  const off = a.muted || a.volume === 0;
+  $('muteBtn').innerHTML = $('volMute').innerHTML = icon(off ? 'mute' : 'vol');
+  $('volMute').setAttribute('aria-pressed', off);
+  $('volNum').textContent = `${Math.round(vol.value * 100)}%`;
+}
+a.onvolumechange = drawVolume;
+drawVolume();
+
+// ---------- On a phone, the speaker opens a wide volume bar ----------
+const phone = matchMedia('(max-width: 640px), (hover: none) and (max-height: 520px)');
+function openVolume(on) {
+  document.querySelector('.vol').classList.toggle('open', on);
+  if (phone.matches) $('muteBtn').setAttribute('aria-expanded', on); else $('muteBtn').removeAttribute('aria-expanded');
+}
+function volumeBtn() { if (phone.matches) openVolume(!document.querySelector('.vol').classList.contains('open')); else toggleMute(); }
+document.addEventListener('click', e => { if (!e.target.closest('.vol')) openVolume(false); });
+phone.addEventListener('change', () => openVolume(false));
+openVolume(false);
 
 const showTime = t => ($('time').textContent = fmt(t) + ' / ' + fmt(seek.max));
 
@@ -281,7 +389,7 @@ seek.oninput = () => { if (!seeking) seekFor = playingId; seeking = true; showTi
 seek.onchange = () => {
   const id = seekFor ?? playingId;
   seeking = false; seekFor = null;
-  if (id !== playingId) return;
+  if (id === null || id !== playingId) return;
   roomClock = null;
   a.currentTime = v.currentTime = +seek.value;
   post('/seek', { t: +seek.value, id });
@@ -290,9 +398,9 @@ const clock = () => (a.paused && !v.paused ? v : a);
 function onTime() {
   syncSound();
   if (a.paused) { setSpeed(1); waitForSound(false); } else if (!document.hidden) syncVideo();
-  if (!seeking) { const t = clock().currentTime; seek.value = t; showTime(t); paint(seek); }
+  if (!seeking && !silent) { const t = clock().currentTime; seek.value = t; showTime(t); paint(seek); }
 }
-a.ontimeupdate = () => { onTime(); loadNextStart(); pollIfDue(); };
+a.ontimeupdate = () => { onTime(); loadNextStart(); goOnWhileLocked(); pollIfDue(); };
 v.ontimeupdate = onTime;
 
 let pausedBy = '';
@@ -389,7 +497,7 @@ function showUi() {
   clearTimeout(uiTimer);
   uiTimer = setTimeout(() => {
     if (!isFs()) return;
-    const keep = serverPaused || !playingId || document.querySelector('.now:hover, .controls:hover, #reactPop:not([hidden])');
+    const keep = serverPaused || !playingId || document.querySelector('.now:hover, .controls:hover, .vol.open, #reactPop:not([hidden])');
     if (keep) showUi(); else document.body.classList.add('uiAway');
   }, 3000);
 }
@@ -411,7 +519,7 @@ if ('mediaSession' in navigator) {
   const ms = navigator.mediaSession;
   const handlers = {
     play: () => { heldLocally = false; if (!serverPaused) tryPlay(); },
-    pause: () => { heldLocally = true; pauseBoth(); },
+    pause: () => { heldLocally = true; cutOff = false; pauseBoth(); },
     nexttrack: () => voteSkip(true, playingId),
   };
   for (const [action, fn] of Object.entries(handlers)) { try { ms.setActionHandler(action, fn); } catch {} }

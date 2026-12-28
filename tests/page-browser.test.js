@@ -226,9 +226,11 @@ describe('the page in a browser', { skip: missing || false, concurrency: AT_ONCE
     await page.waitFor(`!document.getElementById('url').classList.contains('hello')`, 4000, 'it to finish');
     await page.eval(`(u => { u.blur(); u.focus(); })(document.getElementById('url'))`);
     assert.equal(await page.eval(once), 'invite 1', 'and again on every click');
-    await new Promise(r => setTimeout(r, 250));
+    const along = `document.getElementById('url').getAnimations()[0]?.currentTime`;
+    await page.waitFor(`${along} > 100`, 4000, 'it to be under way');
+    const before = await page.eval(along);
     await page.click('#url');
-    assert.ok(await page.eval(`document.getElementById('url').getAnimations()[0].currentTime > 200`), 'the click that comes with the focus doesn\'t start it over (no stutter)');
+    assert.ok(await page.eval(along) >= before, 'the click that comes with the focus doesn\'t start it over (no stutter)');
     await page.type('#url', yt('okay_000002') + '&list=PLtest');
     await page.submit('#addForm');
     await page.waitFor(`!document.getElementById('plModal').hidden`, 3000, 'the playlist question');
@@ -268,6 +270,9 @@ describe('the page in a browser', { skip: missing || false, concurrency: AT_ONCE
     const page = await open(s, 'Alice');
     await page.waitFor('playingId === 1 && !a.paused && a.currentTime > 0.5', 8000, 'the first song to play');
     await page.eval(`(() => {
+      window.changes = []; window.stopped = 0;
+      a.addEventListener('ended', () => stopped++);
+      const begin = startTrack; window.startTrack = (item, ...more) => { begin(item, ...more); changes.push([item.id, a.src.slice(0, 5)]); };
       const real = poll; let fromSound = 0;
       window.poll = () => (fromSound ? real() : Promise.resolve());
       Object.defineProperty(document, 'hidden', { get: () => true });
@@ -275,11 +280,260 @@ describe('the page in a browser', { skip: missing || false, concurrency: AT_ONCE
     })()`);
     await page.waitFor('playingId === 2', 16000, 'the second song');
     await page.waitFor('playingId === 3', 12000, 'the third song');
+    assert.deepEqual(await page.eval('[changes, stopped]'), [[[2, 'blob:'], [3, 'blob:']], 0], 'each from memory, needing no network, and the sound never came to an end');
     await page.waitFor('silent && playingId === null', 12000, 'silence, with nothing left to play');
     await waitFor(async () => !(await s.state('Bob')).current, 8000, 'the server to finish too');
     await s.post('/add', { url: yt('late0000001') }, { as: 'Bob' });
     const late = await waitFor(async () => (await s.state('Bob')).current, 8000, 'the late song to start on the server');
     await page.waitFor(`playingId === ${late.id}`, 6000, 'the late song to start on the phone');
+    assert.equal(await page.eval('a.src.slice(0, 5)'), 'blob:', 'from memory too');
+    noErrors(page);
+  });
+
+  test('search results on a phone: the Add button is always on the screen, and only the results scroll, in every look', async () => {
+    const s = await start({ initial: { current: song(1, 'Playing now', 'Zed', { duration: 100000 }), queue: [] } });
+    const page = await open(s, 'Alice');
+    await page.waitFor(`document.getElementById('nowTitle').textContent === 'Playing now'`, 5000, 'the page');
+    await page.type('#url', 'some words');
+    await page.submit('#addForm');
+    await page.waitFor(`document.querySelectorAll('#findList .find').length > 1`, 8000, 'results');
+    await page.eval(`(() => { const list = $('findList'), one = list.querySelector('.find'); while (list.querySelectorAll('.find').length < 10) list.append(one.cloneNode(true)); })()`);
+    for (const look of ['modern', 'cinema', 'lava', 'legacy']) {
+      await page.eval(`setLook('${look}')`);
+      for (const [width, height] of [[360, 740], [320, 568], [740, 360]]) {
+        await page.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: true });
+        await page.eval('new Promise(r => setTimeout(r, 400))');
+        const seen = await page.eval(`(() => {
+          const box = q => document.querySelector(q).getBoundingClientRect(), list = $('findList'), card = document.querySelector('.find-card'), add = box('#findAdd');
+          list.scrollTop = 1e6;
+          const last = list.lastElementChild.getBoundingClientRect(), room = box('#findList');
+          return { add: add.top > 0 && add.bottom <= innerHeight && add.right <= innerWidth, typing: box('#findText').top >= 0, scrolls: list.scrollHeight > list.clientHeight, still: card.scrollHeight <= card.clientHeight + 1, last: last.bottom <= room.bottom + 1, sideways: list.scrollWidth <= list.clientWidth };
+        })()`);
+        assert.deepEqual(seen, { add: true, typing: true, scrolls: true, still: true, last: true, sideways: true }, `${look}, ${width} by ${height}`);
+      }
+      if (process.env.SHOTS) for (const [n, width, height] of [['tall', 360, 740], ['wide', 740, 360]]) {
+        await page.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: true });
+        await page.eval('$("findList").scrollTop = 0, new Promise(r => setTimeout(r, 400))');
+        require('fs').writeFileSync(`${process.env.SHOTS}/find-${look}-${n}.png`, Buffer.from((await page.send('Page.captureScreenshot')).data, 'base64'));
+      }
+    }
+    assert.ok(await page.eval(`(() => { const b = $('findClose').getBoundingClientRect(); return b.top >= 0 && b.right <= innerWidth && b.width >= 36 && b.height >= 36; })()`), 'an X big enough to tap');
+    await page.click('#findClose');
+    assert.equal(await page.visible('#findModal'), false, 'the X closes it');
+    noErrors(page);
+  });
+
+  test('volume on a phone: the speaker opens a wide bar with mute; a tap elsewhere closes it; on a computer the speaker just mutes', async () => {
+    const s = await start({ initial: { current: song(1, 'Playing now', 'Zed', { duration: 100000 }), queue: [] } });
+    const page = await open(s, 'Alice');
+    await page.waitFor(`document.getElementById('nowTitle').textContent === 'Playing now'`, 5000, 'the page');
+    const size = (width, height, mobile) => page.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile });
+    const isOpen = () => page.visible('#volMute'), muted = () => page.eval('+vol.value === 0');
+    const settle = () => page.eval('new Promise(r => setTimeout(r, 300))');
+    await size(412, 860, true);
+    for (const look of ['modern', 'cinema', 'lava', 'legacy']) {
+      await page.eval(`setLook('${look}')`);
+      await settle();
+      assert.deepEqual([await isOpen(), await page.visible('#vol')], [false, false], look);
+      await page.eval(`$('muteBtn').click()`);
+      await settle();
+      const [wide, onTop, inside] = await page.eval(`(() => { const r = vol.getBoundingClientRect(), b = $('volBox').getBoundingClientRect(); return [r.width, $('volBox').contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)), b.left >= 0 && b.right <= innerWidth && b.top >= 0 && b.bottom <= innerHeight]; })()`);
+      assert.ok(wide > 180, `${look}: ${wide} wide`);
+      assert.deepEqual([onTop, inside, await muted()], [true, true, false], look);
+      if (process.env.SHOTS) require('fs').writeFileSync(`${process.env.SHOTS}/vol-${look}.png`, Buffer.from((await page.send('Page.captureScreenshot')).data, 'base64'));
+      await page.eval(`vol.value = 0.3, vol.dispatchEvent(new Event('input', { bubbles: true })), vol.click()`);
+      assert.deepEqual([await isOpen(), await page.text('#volNum')], [true, '30%'], 'moving it keeps it open');
+      await page.eval(`$('volMute').click()`);
+      assert.equal(await muted(), true);
+      await page.eval(`$('volMute').click()`);
+      assert.equal(await page.eval('+vol.value'), 0.3, 'back to where it was');
+      await page.eval(`document.body.click()`);
+      assert.equal(await isOpen(), false, 'a tap elsewhere closes it');
+    }
+    await page.send('Emulation.setTouchEmulationEnabled', { enabled: true });
+    await page.eval(`document.body.classList.add('fs')`);
+    for (const [width, height] of [[412, 860], [860, 412]]) {
+      await size(width, height, true);
+      await settle();
+      await page.eval(`$('muteBtn').click()`);
+      await settle();
+      assert.equal(await isOpen(), true, `full screen, ${width} by ${height}: open (${await page.eval(`[matchMedia('(hover: none)').matches, matchMedia('(pointer: coarse)').matches]`)})`);
+      assert.ok(await page.eval(`(() => { const b = $('volBox').getBoundingClientRect(), c = document.querySelector('.controls').getBoundingClientRect(), r = vol.getBoundingClientRect(); return b.left >= 0 && b.right <= innerWidth && b.bottom - c.top < 33 && b.bottom <= $('pp').getBoundingClientRect().top + 1 && $('volBox').contains(document.elementFromPoint(r.left + 40, r.top + r.height / 2)); })()`), `full screen, ${width} by ${height}`);
+      if (process.env.SHOTS) require('fs').writeFileSync(`${process.env.SHOTS}/vol-fs-${width}.png`, Buffer.from((await page.send('Page.captureScreenshot')).data, 'base64'));
+      await page.eval(`document.body.click()`);
+    }
+    await page.eval(`document.body.classList.remove('fs')`);
+    await page.send('Emulation.setTouchEmulationEnabled', { enabled: false });
+    await size(1280, 800, false);
+    await settle();
+    await page.eval(`$('muteBtn').click()`);
+    assert.deepEqual([await muted(), await isOpen(), await page.visible('#vol')], [true, false, true], 'on a computer');
+    noErrors(page);
+  });
+
+  test('the Back button closes a pop-up and stays on the page, also one opened straight after another; closing it another way leaves nothing behind', async () => {
+    const s = await start({ initial: { current: song(1, 'Playing now', 'Zed', { duration: 100000 }), queue: [] } });
+    const page = await open(s, 'Alice');
+    await page.waitFor(`document.getElementById('nowTitle').textContent === 'Playing now'`, 5000, 'the page');
+    await page.eval(`window.samePage = true`);
+    const settle = () => page.eval('new Promise(r => setTimeout(r, 300))'), extra = () => page.eval('!!history.state?.popUp');
+    const openers = {
+      findModal: async () => { await page.type('#url', 'some words'); await page.submit('#addForm'); },
+      helpModal: () => page.click('#helpBtn'),
+      plModal: () => page.eval('askPlaylist(true).then(a => { window.answer = a; }), true'),
+      copyModal: () => page.eval(`copyBox('https://example.com/'), true`),
+    };
+    for (const [id, show] of Object.entries(openers)) {
+      for (const how of ['history.back()', `document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))`]) {
+        await show();
+        await page.waitFor(`!document.getElementById('${id}').hidden && history.state?.popUp`, 5000, id);
+        await page.eval(`${how}, true`);
+        await page.waitFor(`document.getElementById('${id}').hidden`, 3000, `${id} to close with ${how}`);
+        await settle();
+        assert.deepEqual([await page.eval('samePage'), await extra()], [true, false], `${id}, ${how}`);
+      }
+    }
+    await page.eval(`showAddHelp(), $('helpDone').click(), void askPlaylist(true)`);
+    await settle();
+    assert.deepEqual([await page.visible('#plModal'), await extra()], [true, true], 'the second stays open');
+    await page.eval('history.back(), true');
+    await settle();
+    assert.deepEqual([await page.visible('#plModal'), await page.eval('samePage'), await extra()], [false, true, false], 'and Back closes it');
+    noErrors(page);
+  });
+
+  test('unlocking after the phone cut the sound off between two songs: it plays again by itself, also if the song failed to load; a pause of your own stays', async () => {
+    const named = (id, title) => song(id, title, 'Alice', { duration: 60, file: `${id}.mp4`, audio: `${id}.m4a` });
+    const s = await start({ initial: { current: named(1, 'One'), queue: [named(2, 'Two')] }, files: { '1.mp4': wav(60), '1.m4a': wav(60), '2.mp4': wav(60), '2.m4a': wav(60) } });
+    const page = await open(s, 'Alice');
+    await page.waitFor('playingId === 1 && !a.paused && a.currentTime > 0.5', 8000, 'it to play');
+    await page.eval(`window.locked = false, Object.defineProperty(document, 'hidden', { get: () => locked }), true`);
+    const lock = on => page.eval(`locked = ${on}, document.dispatchEvent(new Event('visibilitychange')), true`), settle = () => page.eval('new Promise(r => setTimeout(r, 500))');
+    await lock(true);
+    await page.eval('movedAt = Date.now(), ourPauseAt = 0, a.pause(), true');
+    await settle();
+    assert.equal(await page.eval('a.paused && cutOff'), true, 'cut off');
+    await lock(false);
+    await page.waitFor('!a.paused && !heldLocally && a.readyState > 2', 4000, 'it to play again');
+    await lock(true);
+    await page.eval(`audioRetries = 3, a.src = URL.createObjectURL(new Blob(['not sound'])), true`);
+    await page.waitFor('a.error', 4000, 'an error');
+    await settle();
+    await lock(false);
+    await page.waitFor('playingId === 1 && !a.error && !a.paused && a.readyState > 2', 5000, 'it to start again after an error');
+    await lock(true);
+    await page.eval('movedAt = 0, ourPauseAt = 0, a.pause(), true');
+    await settle();
+    await lock(false);
+    await page.eval('new Promise(r => setTimeout(r, 2500))');
+    assert.equal(await page.eval('a.paused'), true, 'paused in the middle of a song, like when headphones come out: stays paused');
+    noErrors(page);
+  });
+
+  test('every small pop-up fits on a phone, in every look, without the page growing sideways', async () => {
+    const s = await start({ initial: { current: song(1, 'Playing now', 'Zed', { duration: 100000 }), queue: [] } });
+    const page = await open(s, 'Alice'), wrong = [];
+    await page.waitFor(`document.getElementById('nowTitle').textContent === 'Playing now'`, 5000, 'the page');
+    const open1 = { colorPop: `$('me').closest('.me').querySelector('#meAvatar').click()`, themePop: `$('theme').click()`, reactPop: `document.querySelector('[data-click="toggleReactPop"]').click()`, emojiPop: `document.querySelector('[data-click="toggleEmoji"]').click()` };
+    for (const look of ['modern', 'cinema', 'lava', 'legacy']) {
+      await page.eval(`setLook('${look}')`);
+      for (const [width, height] of [[412, 860], [320, 568], [860, 412]]) {
+        await page.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: true });
+        for (const [id, press] of Object.entries(open1)) {
+          await page.eval(`${press}, new Promise(r => setTimeout(r, 120))`);
+          const [shown, left, right, wide] = await page.eval(`(() => { const p = $('${id}'), b = p.getBoundingClientRect(); return [!p.hidden, Math.round(b.left), Math.round(b.right), document.documentElement.scrollWidth]; })()`);
+          if (process.env.SHOTS && id === 'colorPop' && width === 412) fs.writeFileSync(`${process.env.SHOTS}/pop-${look}.png`, Buffer.from((await page.send('Page.captureScreenshot')).data, 'base64'));
+          if (!shown || left < 0 || right > width || wide > width) wrong.push(`${look} ${width}: ${id} ${shown ? `${left} to ${right}, page ${wide}` : 'did not open'}`);
+          await page.eval(`document.body.click()`);
+        }
+      }
+    }
+    assert.deepEqual(wrong, []);
+    noErrors(page);
+  });
+
+  test('on a phone a second, silent sound plays without a gap from one song to the next; it stops with a pause, and a computer has none', async () => {
+    const named = id => song(id, `Song ${id}`, 'Alice', { duration: 60, file: `${id}.mp4`, audio: `${id}.m4a` });
+    const s = await start({ initial: { current: named(1), queue: [named(2)] }, files: { '1.mp4': wav(60), '1.m4a': wav(60), '2.mp4': wav(60), '2.m4a': wav(60) } });
+    const page = await open(s, 'Alice');
+    await page.waitFor('!a.paused && a.currentTime > 0.5', 8000, 'it to play');
+    assert.equal(await page.eval('quiet.paused'), true, 'none on a computer');
+    await page.send('Emulation.setTouchEmulationEnabled', { enabled: true });
+    await page.send('Emulation.setDeviceMetricsOverride', { width: 412, height: 860, deviceScaleFactor: 1, mobile: true });
+    await page.eval('togglePause(), true');
+    await page.waitFor('a.paused', 3000, 'the pause');
+    await page.eval('togglePause(), true');
+    await page.waitFor('!a.paused && !quiet.paused && quiet.currentTime > 0 && upNext', 5000, 'the silent sound');
+    await page.eval(`window.gaps = 0, quiet.addEventListener('pause', () => gaps++), a.onended(), true`);
+    await page.waitFor('playingId === 2 && !a.paused && a.currentTime > 0.3', 8000, 'the next song');
+    assert.deepEqual(await page.eval('[gaps, quiet.paused, quiet.loop, quiet.duration >= 5]'), [0, false, true, true], 'without a gap');
+    await page.eval('pauseBoth(), true');
+    assert.equal(await page.eval('quiet.paused'), true, 'stops with a pause');
+    noErrors(page);
+  });
+
+  test('a short interruption with the phone locked never tells the phone it\'s paused; a real pause does at once, and a long one after two minutes', async () => {
+    const s = await start({ initial: { current: song(1, 'One', 'Alice', { duration: 60, file: '1.mp4', audio: '1.m4a' }) }, files: { '1.mp4': wav(60), '1.m4a': wav(60) } });
+    const page = await open(s, 'Alice'), says = () => page.eval('navigator.mediaSession.playbackState');
+    await page.waitFor('!a.paused && a.currentTime > 0.5', 8000, 'it to play');
+    assert.equal(await says(), 'playing');
+    await page.eval(`ourPauseAt = 0, Object.defineProperty(document, 'hidden', { value: true, configurable: true }), window.waits = [], window.realTimeout = setTimeout, window.setTimeout = (fn, ms, ...more) => ms === HOLD_ON ? (waits.push(fn), 0) : realTimeout(fn, ms, ...more), a.pause(), true`);
+    await page.waitFor('a.paused && waits.length === 1', 3000, 'the interruption');
+    assert.equal(await says(), 'playing', 'a short interruption');
+    await page.eval('a.play(), true');
+    await page.waitFor('!a.paused', 3000, 'it to go on');
+    await page.eval('waits[0](), true');
+    assert.equal(await says(), 'playing', 'it went on');
+    await page.eval('ourPauseAt = 0, a.pause(), true');
+    await page.waitFor('a.paused && waits.length === 2', 3000, 'the second interruption');
+    await page.eval('waits[1](), true');
+    assert.equal(await says(), 'paused', 'a long interruption');
+    await page.eval('a.play(), true');
+    await page.waitFor(`!a.paused && navigator.mediaSession.playbackState === 'playing'`, 3000, 'it to go on');
+    await page.eval('pauseBoth(), true');
+    assert.equal(await says(), 'paused', 'a real pause');
+    noErrors(page);
+  });
+
+  test('the seek bar has the new song\'s length as soon as it starts, before the server answers, so dragging it can\'t skip the song', async () => {
+    const named = (id, title, duration) => song(id, title, 'Alice', { duration, file: `${id}.mp4`, audio: `${id}.m4a` });
+    const files = { '1.mp4': wav(60), '1.m4a': wav(60), '2.mp4': wav(20), '2.m4a': wav(20) };
+    const s = await start({ initial: { current: named(1, 'Long', 60), queue: [named(2, 'Short', 20)] }, files });
+    const page = await open(s, 'Alice');
+    await page.waitFor('playingId === 1 && !a.paused && a.currentTime > 0.5 && upNext && +seek.max === 60', 8000, 'the long song to play');
+    const bar = await page.eval(`(() => { seek.value = 45; a.onended(); return [playingId, +seek.max, +seek.value, $('time').textContent]; })()`);
+    assert.deepEqual(bar, [2, 20, 0, '0:00 / 0:20']);
+    noErrors(page);
+  });
+
+  test('a locked phone, moved to just before the end: silence until all of the next song is here, then it starts where the room is; unlocking doesn\'t wait', async () => {
+    const named = (id, title) => song(id, title, 'Alice', { duration: 60, file: `${id}.mp4`, audio: `${id}.m4a` });
+    const files = {};
+    for (const id of [1, 2, 3]) files[`${id}.mp4`] = files[`${id}.m4a`] = wav(60);
+    const s = await start({ initial: { current: named(1, 'One'), queue: [named(2, 'Two'), named(3, 'Three')] }, files });
+    const page = await open(s, 'Alice');
+    await page.waitFor('playingId === 1 && !a.paused && a.currentTime > 0.5 && upNext', 8000, 'the first song to play');
+    await page.eval(`(() => {
+      window.locked = true; window.letGo = null;
+      Object.defineProperty(document, 'hidden', { get: () => locked });
+      const real = window.fetch;
+      window.fetch = (url, ...more) => (/\\?ahead/.test(url) ? new Promise(r => { letGo = r; }).then(() => real(url, ...more)) : real(url, ...more));
+      seek.value = 58; seek.onchange();
+    })()`);
+    await page.waitFor('silent && !a.paused && waitingFor?.item.id === 2', 9000, 'silence while the second song loads');
+    await waitFor(async () => (await s.state('Alice')).current?.id === 2, 9000, 'the room to move on');
+    await page.eval('new Promise(r => setTimeout(r, 2500))');
+    assert.equal(await page.eval('playingId'), null, 'still waiting');
+    await page.eval('letGo(), true');
+    await page.waitFor('playingId === 2 && !a.paused && !silent && a.readyState > 2', 5000, 'the second song');
+    const [src, at] = await page.eval('[a.src.slice(0, 5), a.currentTime]'), room = (await s.state('Alice')).elapsed;
+    assert.equal(src, 'blob:');
+    assert.ok(Math.abs(at - room) < 1.5, `with the room: ${at} and ${room}`);
+    await page.eval('seek.value = 58; seek.onchange(), true');
+    await page.waitFor('silent && waitingFor?.item.id === 3', 9000, 'silence again');
+    await page.eval(`locked = false; document.dispatchEvent(new Event('visibilitychange')), true`);
+    await page.waitFor('playingId === 3 && !a.paused && !silent', 5000, 'the third song, straight away');
+    assert.ok(!(await page.eval('a.src')).startsWith('blob:'), 'over the network, as nothing stops it now');
     noErrors(page);
   });
 
@@ -302,7 +556,7 @@ describe('the page in a browser', { skip: missing || false, concurrency: AT_ONCE
   test('the picture keeps in step with the sound: a little out, it catches up without a jump; far out, it jumps, once at a time', async () => {
     const s = await start({ initial: { current: song(1, 'Song A', 'Alice', { duration: 60, file: '1.mp4', audio: '1.m4a' }) }, files: { '1.mp4': wav(60), '1.m4a': wav(60) } });
     const page = await open(s, 'Alice');
-    const inStep = `!v.seeking && Math.abs(v.currentTime - a.currentTime) < 0.06 && v.playbackRate === a.playbackRate`;
+    const inStep = `!v.seeking && Math.abs(v.currentTime - a.currentTime) < 0.06 && v.playbackRate === 1`;
     await page.waitFor(`a.currentTime > 1 && v.currentTime > 1 && ${inStep}`, 15000, 'both to play in step');
     for (const [out, jumps] of [[-0.3, 0], [0.3, 0], [-5, 1]]) {
       await page.eval(`new Promise(r => { v.addEventListener('seeked', () => { window.jumps = 0; r(); }, { once: true }); v.currentTime = a.currentTime + ${out}; })`);
@@ -314,19 +568,21 @@ describe('the page in a browser', { skip: missing || false, concurrency: AT_ONCE
     noErrors(page);
   });
 
-  test('a page that has fallen behind everyone else, or got ahead, catches up gently: a little faster or slower, without a jump, and the picture goes with it', async () => {
-    const s = await start({ initial: { current: song(1, 'Song A', 'Alice', { duration: 300, file: '1.mp4', audio: '1.m4a' }) }, files: { '1.mp4': wav(300), '1.m4a': wav(300) } });
+  test('the sound never changes speed: a second or more out it skips once to where the room is, less than that is left alone, and a song joined halfway lines up as it starts', async () => {
+    const s = await start({ initial: { current: song(1, 'Song A', 'Alice', { duration: 300, file: '1.mp4', audio: '1.m4a' }), startedAt: Date.now() - 60000 }, files: { '1.mp4': wav(300), '1.m4a': wav(300) } });
     await s.login('Alice');
-    await Promise.all([-0.8, 0.8].map(async out => {
+    await Promise.all([-1.6, 1.6, 0.6].map(async out => {
       const page = await open(s, 'Alice');
       const gap = 'roomClock.at + (performance.now() - roomClock.t) / 1000 - a.currentTime';
       await page.waitFor(`!a.paused && a.currentTime > 1 && v.readyState > 2 && !a.seeking`, 15000, 'it to play');
-      await page.eval('poll()');
-      await page.waitFor('roomClock', 25000, 'the room\'s time');
-      await page.eval(`new Promise(r => { a.addEventListener('seeked', () => { window.jumps = 0; a.onseeking = () => jumps++; r(); }, { once: true }); const at = a.currentTime + ${gap} + ${out}; a.currentTime = v.currentTime = at; })`);
-      await page.waitFor(`a.playbackRate ${out < 0 ? '>' : '<'} 1`, 5000, 'it to change speed');
-      await page.waitFor(`a.playbackRate === 1 && Math.abs(${gap}) < 0.2`, 45000, 'it to be with the room again');
-      assert.equal(await page.eval('jumps'), 0, 'without a jump in the sound');
+      await page.waitFor('roomClock', 5000, 'the room\'s time');
+      await page.waitFor(`Math.abs(${gap}) < 0.3 && !lineUp`, 5000, 'it to line up at the start');
+      await page.eval(`window.sped = 0, a.addEventListener('ratechange', () => sped++), true`);
+      await page.eval(`new Promise(r => { window.moves = -1; a.addEventListener('seeking', () => moves++); a.addEventListener('seeked', r, { once: true }); const at = a.currentTime + ${gap} + ${out}; a.currentTime = v.currentTime = at; })`);
+      const small = Math.abs(out) < 1;
+      if (!small) await page.waitFor(`Math.abs(${gap}) < 0.25`, 5000, 'it to be with the room again');
+      await page.eval('new Promise(r => setTimeout(r, 2500))');
+      assert.deepEqual(await page.eval('[moves, sped]'), [small ? 0 : 1, 0], `${out} out: how often it skipped, and changed speed`);
       await page.waitFor('v.playbackRate === 1 && Math.abs(v.currentTime - a.currentTime) < 0.06', 10000, 'the picture to be with it');
       noErrors(page);
     }));
@@ -395,7 +651,7 @@ describe('the page in a browser', { skip: missing || false, concurrency: AT_ONCE
     for (const audioOnly of [false, true]) {
       const page = await open(s), asked = [];
       browser.listeners.add(m => {
-        const kind = m.sessionId === page.sessionId && m.method === 'Network.requestWillBeSent' && /\/(audio|video)\/2$/.exec(m.params.request.url);
+        const kind = m.sessionId === page.sessionId && m.method === 'Network.requestWillBeSent' && /\/(audio|video)\/2(?:\?ahead)?$/.exec(m.params.request.url);
         if (kind) asked.push(kind[1]);
       });
       if (audioOnly) await page.eval(`localStorage.setItem('audioOnly', '1')`);

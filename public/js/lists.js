@@ -1,3 +1,17 @@
+// ---------- The Back button closes a pop-up instead of leaving the page ----------
+let popUp = null, goingBack = 0;
+function backCloses(close) {
+  const mine = popUp = { close };
+  if (!goingBack) history.pushState({ popUp: true }, '');
+  return () => { if (popUp === mine) { popUp = null; if (!goingBack) { goingBack++; history.back(); } } };
+}
+addEventListener('popstate', () => {
+  if (goingBack) { goingBack--; if (popUp) history.pushState({ popUp: true }, ''); return; }
+  const open = popUp;
+  popUp = null;
+  open?.close();
+});
+
 // ---------- Adding songs ----------
 function askPlaylist(hasVideo) {
   $('plOne').textContent = hasVideo ? 'Just this song' : 'Just the first song';
@@ -9,9 +23,11 @@ function askPlaylist(hasVideo) {
   return new Promise(resolve => {
     const close = answer => {
       $('plModal').hidden = true;
+      closed();
       document.removeEventListener('keydown', onKey);
       resolve(answer);
     };
+    const closed = backCloses(() => close(null));
     const onKey = e => { if (e.key === 'Escape') close(null); };
     document.addEventListener('keydown', onKey);
     $('plAll').onclick = () => close('all');
@@ -31,9 +47,11 @@ function showAddHelp() {
   modal.querySelector('.help-card').focus();
   const close = () => {
     modal.hidden = true;
+    closed();
     document.removeEventListener('keydown', onKey);
     $('helpBtn').focus();
   };
+  const closed = backCloses(close);
   const onKey = e => { if (e.key === 'Escape') close(); };
   document.addEventListener('keydown', onKey);
   $('helpDone').onclick = close;
@@ -60,11 +78,13 @@ function chooseSong(first) {
     const close = answer => {
       if (modal.hidden) return;
       modal.hidden = true;
+      closed();
       stop.abort();
       document.removeEventListener('keydown', onKey);
       $('url').focus();
       resolve(answer);
     };
+    const closed = backCloses(() => close(null));
     const pick = (b, on = !picked.includes(b)) => {
       if (picked.includes(b) !== on) on ? picked.push(b) : picked.splice(picked.indexOf(b), 1);
       b.setAttribute('aria-pressed', String(on));
@@ -80,7 +100,7 @@ function chooseSong(first) {
       all[(at + (e.key === 'ArrowDown' ? 1 : all.length - 1)) % all.length].focus();
     };
     document.addEventListener('keydown', onKey);
-    $('findCancel').onclick = () => close(null);
+    $('findCancel').onclick = $('findClose').onclick = () => close(null);
     addBtn.onclick = addPicked;
     modal.onclick = e => { if (e.target === modal) close(null); };
     list.onclick = e => {
@@ -240,10 +260,13 @@ function copyBox(url) {
   input.focus();
   input.select();
   const close = () => {
+    if (modal.hidden) return;
     modal.hidden = true;
+    closed();
     document.removeEventListener('keydown', onKey);
     if (back && back.focus) back.focus();
   };
+  const closed = backCloses(close);
   const onKey = e => { if (e.key === 'Escape' || (e.key === 'Enter' && e.target === input)) close(); };
   document.addEventListener('keydown', onKey);
   input.onclick = () => input.select();

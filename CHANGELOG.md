@@ -34,11 +34,27 @@ Changes to Couchwave, newest first. "Unreleased" is what's been added since the 
 - **Everything Couchwave remembers is now in one file, `data/couchwave.db`.** Yours moves over by itself, and the old files stay for a day in
   case you go back. Only what changed is written, a power cut can't leave half of it, and a damaged file is replaced by the newest daily
   backup. See [Your data](docs/INSTALL.md#your-data).
+- **The sound never changes speed to stay in time.** That could sound odd, mostly on phones after a refresh. If it's a second or more
+  out, it skips once to where everyone else is, and a song you join halfway is lined up as it starts.
 - **Couchwave needs Node.js 22.13 or newer** (it was 22). With an older one, updating says it didn't start and changes nothing: update
   Node.js, then try again.
 
 ### Fixed
 
+- **Search results fit a phone's screen.** Only the results scroll, so **Add to queue** is always in view,
+  and there's an X in the corner to close them.
+- **A volume bar you can use on a phone.** Tap the speaker for a wide one, with mute and the percentage.
+- **Your profile picture and the reaction emoji open on the screen on a phone**, not half off its side.
+- **The Back button on a phone closes a pop-up** instead of leaving Couchwave.
+- **Moving the seek bar just as a new song starts no longer skips it.** For a moment the bar still had the last song's
+  length, so a spot in the middle could be past the end of a shorter song.
+- **On a locked phone, or with another app open, the music should carry on far more often**, also into the next song. Some phones may
+  still stop it: Android decides what a browser may do in the background. A second, silent sound now plays all the way through on
+  phones, so it never goes quiet between two songs. While it's locked, all of the next song's sound is loaded ahead, so the phone needs no connection at that moment, and it changes over just before the end, so the phone never thinks the music has stopped.
+  If it isn't all there in time, there's silence for a moment, then it starts where everyone else is.
+  Unlocking always starts it again, unless you paused it yourself.
+- **A short interruption should no longer stop the music for good on a locked phone.** If another app's sound paused it for a moment, the
+  phone could freeze Couchwave a minute or two after it had started again.
 - **A phone or laptop waking from sleep** catches up straight away. The page could go on waiting on a connection that had died.
 - **Removing a song stops everything started for it**, also just after its download, while its sound is being split off.
 
