@@ -60,6 +60,6 @@ Raspberry Pi, a NAS or Docker? What worked, what didn't, what was confusing?
 
 ## Licence
 
-[Apache License 2.0](LICENSE), copyright 2026 [Hoyle95](https://github.com/Hoyle95). **The name "Couchwave" and its
-logo aren't covered**: if you share your own version, give it a different name and logo ("based on Couchwave" is
+[GNU General Public License, version 3 only](LICENSE), copyright 2026 [Hoyle95](https://github.com/Hoyle95). **The name "Couchwave" and its
+logo aren't covered**: if you share your own version, share its code under the same licence, and give it a different name and logo ("based on Couchwave" is
 fine).

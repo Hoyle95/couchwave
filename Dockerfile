@@ -3,7 +3,7 @@ FROM node:22-bookworm-slim
 ARG TARGETARCH
 LABEL org.opencontainers.image.source="https://github.com/Hoyle95/couchwave" \
       org.opencontainers.image.description="Watch YouTube together: a self-hosted shared queue, synced playback, chat and reactions" \
-      org.opencontainers.image.licenses="Apache-2.0"
+      org.opencontainers.image.licenses="GPL-3.0-only"
 
 # ---------- ffmpeg, and yt-dlp in a folder Couchwave can update it in ----------
 RUN apt-get update \
