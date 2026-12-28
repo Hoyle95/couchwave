@@ -149,7 +149,7 @@ describe('updating', { concurrency: AT_ONCE }, () => {
 
   test('under node --watch, with files nobody has read for days (Windows notes each read, which looks like a change): starts once', { skip: process.platform !== 'win32' && 'Windows only' }, async () => {
     const f = await folder(), days = new Date(Date.now() - 2 * 86400000);
-    for (const name of ['config.json', ...fs.readdirSync(path.join(f.dir, 'lib')).map(n => `lib/${n}`)]) fs.utimesSync(path.join(f.dir, name), days, days);
+    for (const name of ['config.json', ...filesUnder('lib')]) fs.utimesSync(path.join(f.dir, name), days, days);
     await sleep(1000);
     const watcher = spawn(process.execPath, ['--watch', 'server.js'], { cwd: f.dir, env: f.env, stdio: 'ignore' });
     try {
@@ -170,7 +170,7 @@ describe('updating', { concurrency: AT_ONCE }, () => {
       assert.equal(r.status, 0, r.out);
       await sleep(2000);
       assert.equal(starts(), 2, 'once before the update and once after');
-      assert.deepEqual(fs.readdirSync(path.join(f.dir, 'lib')).filter(n => !n.endsWith('.js')), [], 'nothing left behind');
+      assert.deepEqual(fs.readdirSync(path.join(f.dir, 'lib'), { recursive: true }).map(n => `lib/${n.replace(/\\/g, '/')}`).filter(n => n !== 'lib/sites').sort(), filesUnder('lib').sort(), 'nothing left behind');
     } finally { await f.cli(['--stop']); watcher.kill(); await sleep(300); }
   });
 

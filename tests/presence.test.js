@@ -3,7 +3,7 @@ const { test, describe, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const http = require('http');
-const { testServers, song, waitFor, sleep, secs, TIME, AT_ONCE } = require('./helpers');
+const { testServers, song, waitFor, sleep, secs, AT_ONCE } = require('./helpers');
 
 async function openEvents(s, as, cookie) {
   cookie = cookie || await s.cookie(as);
@@ -30,7 +30,7 @@ describe('joined / left', { concurrency: AT_ONCE }, () => {
     assert.deepEqual((await s.state('Bob')).users, ['Alice', 'Bob']);
     await s.post('/bye', undefined, { as: 'Bob' }); await sleep(100); await s.state('Bob');
     await s.post('/bye', undefined, { as: 'Alice' });
-    await sleep(secs(16));
+    await s.later(16);
     assert.deepEqual(await comings(s), ['Alice: joined', 'Bob: joined'], 'no "left" for Bob\'s reload or Alice\'s other tab');
     stop();
   });
@@ -39,19 +39,18 @@ describe('joined / left', { concurrency: AT_ONCE }, () => {
     const s = await start();
     await s.state('Cara');
     const stop = await s.keepOnline('Alice');
-    const closedAt = Date.now();
     await s.post('/bye', undefined, { as: 'Cara' });
-    await waitFor(async () => (await s.log()).includes('Cara: left'), secs(20), 'Cara: left');
-    const after = (Date.now() - closedAt) / 1000 / TIME;
-    assert.ok(after >= 9 && after < 22, `"left" after ${after.toFixed(1)} (server) seconds`);
+    await s.later(8);
+    assert.ok(!(await s.log()).includes('Cara: left'), 'not yet after 8 seconds');
+    await s.later(8);
+    assert.ok((await s.log()).includes('Cara: left'), '"left" by 16 seconds');
     assert.deepEqual((await s.state()).users, ['Alice']);
     await s.state('Bob'); const bob = await openEvents(s, 'Bob');
-    const bobClosedAt = Date.now();
     await s.post('/bye', undefined, { as: 'Bob' });
     bob.close();
-    await waitFor(async () => (await s.log()).includes('Bob: left'), secs(60), 'Bob: left');
-    const bobAfter = (Date.now() - bobClosedAt) / 1000 / TIME;
-    assert.ok(bobAfter < 35, `with instant updates open too (they close just after): "left" after ${bobAfter.toFixed(1)} (server) seconds`);
+    await waitFor(() => bob.ended, 3000, 'his instant updates to end');
+    await s.later(30);
+    assert.ok((await s.log()).includes('Bob: left'), 'with instant updates open too (they close just after)');
     stop();
   });
 
@@ -59,7 +58,7 @@ describe('joined / left', { concurrency: AT_ONCE }, () => {
     const s = await servers({ initial: { here: {}, current: song(1, 'Song A', 'Zed', { duration: 10000 }), queue: [song(2, 'Song B', 'Zed', { duration: 10000 })] } });
     const stop = await s.keepOnline('Alice');
     await s.state('Bob'); const bob = await openEvents(s, 'Bob');
-    await sleep(secs(14));
+    await s.later(14);
     assert.deepEqual((await s.state()).users, ['Alice', 'Bob'], 'Bob is still online');
     await s.post('/remove', { id: 2, vote: true }, { as: 'Alice' });
     assert.ok(await s.queued(q => q.id === 2), 'Alice alone isn\'t enough to remove Zed\'s song: 1 of 2');
@@ -90,7 +89,7 @@ describe('joined / left', { concurrency: AT_ONCE }, () => {
     await s.get('/state', { cookie: phone }); const phoneEvents = await openEvents(s, 'Eve', phone);
     await s.req('POST', '/logout', { cookie: phone });
     assert.ok(await waitFor(() => phoneEvents.ended, 3000, 'the phone\'s instant updates to end'));
-    await sleep(secs(15));
+    await s.later(15);
     assert.equal(laptop.ended, false, 'the laptop\'s instant updates carry on');
     assert.ok((await s.state()).users.includes('Eve'), 'still online');
     assert.deepEqual((await comings(s)).filter(l => l.startsWith('Eve')), ['Eve: joined'], 'no "left", no second "joined"');
@@ -103,7 +102,7 @@ describe('joined / left', { concurrency: AT_ONCE }, () => {
     await saved(s, 'Alice', 'Bob');
     await s.restart();
     const stop = await s.keepOnline('Alice', 'Bob');
-    await sleep(secs(8));
+    await s.later(8);
     assert.deepEqual(await comings(s), ['Alice: joined', 'Bob: joined']);
     stop();
   });

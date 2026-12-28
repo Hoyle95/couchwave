@@ -1,0 +1,48 @@
+/* ---------- The Lava lamp theme, on top of modern.css: see-through panels over moving lava (js/lava.js), in any colour ---------- */
+:root {
+  --bg: var(--L, color-mix(in srgb, var(--lava) 16%, #fff)) var(--D, color-mix(in srgb, var(--lava) 10%, #050507));
+  --panel: var(--L, #ffffffc7) var(--D, #0c0b0fbf); --surface: var(--L, #ffffffd9) var(--D, #151318d1); --surface2: var(--L, #0000000f) var(--D, #ffffff17); --border: var(--L, #00000026) var(--D, #ffffff2e);
+  --muted: var(--L, #4b4b53) var(--D, #c3c1ca); --soft: var(--L, #34343b) var(--D, #dddbe2);
+  --accent: var(--L, color-mix(in srgb, var(--lava) 50%, #000)) var(--D, color-mix(in srgb, var(--lava) 48%, #fff)); --accent2: var(--lava2);
+  --glow1: color-mix(in srgb, var(--lava) 30%, transparent);
+  --lime: linear-gradient(135deg, color-mix(in srgb, var(--lava2) 48%, #fff), color-mix(in srgb, var(--lava) 48%, #fff)); --on: #160b10;
+  --ok: var(--L, #066338) var(--D, #6fe3a5); --warn: var(--L, #704700) var(--D, #ffcf6b); --err: var(--L, #a81528) var(--D, #ff9aa4);
+}
+html { background: radial-gradient(70vmax 50vmax at 20% 110%, var(--lava2), transparent 70%), radial-gradient(60vmax 60vmax at 85% -10%, var(--lava), transparent 70%), var(--bg) fixed; }
+body { background: none; }
+#lava { position: fixed; inset: 0; z-index: -1; width: 100%; height: 100%; pointer-events: none; }
+input[type=range]::-webkit-slider-thumb { box-shadow: 0 1px 4px #0006; }
+input[type=range]::-moz-range-thumb { box-shadow: 0 1px 4px #0006; }
+
+/* ---------- Panels, all see-through but the video ---------- */
+body:not(.fs) header { padding: 8px 14px; border-radius: 20px; background: var(--panel); }
+body:not(.fs) main > .card, body:not(.fs) .rest > .card { padding: 14px; border-radius: 20px; background: var(--panel); }
+#idle, .player.audioMode #audioCard { background: var(--L, #f1eff2) var(--D, #0b0a0d); }
+footer { width: fit-content; max-width: 100%; margin: 16px auto 0; padding: 10px 18px; border-radius: 20px; background: var(--panel); }
+footer #version { margin-top: 4px; }
+
+.pop, .modal-card, .notice { backdrop-filter: blur(22px); }
+
+/* ---------- Layout ---------- */
+@media (max-width: 860px) and (orientation: portrait) {
+  body:not(.fs) .controls, body:not(.fs) .now { padding: 10px 12px; border-radius: 20px; background: var(--panel); }
+  body:not(.fs) #addForm { border-radius: 99px; background: var(--panel); }
+}
+@media (min-width: 861px) {
+  body:not(.fs) .wrap { max-width: max(1080px, calc((100dvh - 278px) * 16 / 9 + var(--rail) + var(--gap) + 76px)); }
+  body:not(.fs) header { height: var(--bar); margin-bottom: 12px; padding-block: 0; border-radius: 0 0 20px 20px; background: none; }
+  body:not(.fs) header::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--panel); backdrop-filter: blur(18px); }
+  body:not(.fs) #addForm { width: min(560px, 100vw - 580px); }
+  body:not(.fs) .layout { gap: 16px; }
+  body:not(.fs) aside { top: calc(var(--bar) + 12px); height: calc(100dvh - var(--bar) - 28px); }
+  body:not(.fs) .rest > .card:nth-child(n) { margin-top: 0; }
+}
+@media (min-width: 1900px) and (min-aspect-ratio: 47/20) {
+  body:not(.fs) .wrap { max-width: calc((100dvh - 278px) * 16 / 9 + var(--rail) + var(--next) + 108px); }
+  body:not(.fs) .rest > .card:last-child { top: calc(var(--bar) + 12px); height: calc(100dvh - var(--bar) - 28px); }
+}
+
+/* ---------- Join screen ---------- */
+.overlay { background: none; }
+body:has(#join:not([hidden])) .wrap { visibility: hidden; }
+.joinCard { max-width: 400px; margin: 16px 0; padding: 22px; border-radius: 24px; background: var(--panel); }

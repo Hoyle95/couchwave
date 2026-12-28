@@ -54,13 +54,13 @@ test('moving through a song: only whoever added it while they\'re here (or it\'d
   assert.ok(!(await s.log('Bob')).some(l => /jumped/.test(l)), 'nothing logged');
   assert.equal((await s.post('/seek', { t: 100 }, { as: 'Alice' })).status, 204, 'Alice can');
   stopAlice();
-  await sleep(secs(10) + 500);
+  await s.later(12);
   assert.deepEqual((await s.state('Bob')).users, ['Bob', 'Cara'], 'Alice has gone; Bob and Cara are still here');
   assert.equal((await s.post('/seek', { t: 299 }, { as: 'Bob' })).status, 204, 'now anyone can move Alice\'s song, even to the end');
   await waitFor(async () => (await s.state('Bob')).current?.by === 'DJ', secs(20), 'the DJ\'s song to play');
   for (const who of ['Bob', 'Cara']) assert.equal((await s.post('/seek', { t: 299 }, { as: who })).status, 403, `with two here, nobody moves the DJ's song (${who})`);
   stopOthers();
-  await sleep(secs(10) + 500);
+  await s.later(12);
   assert.deepEqual((await s.state('Bob')).users, ['Bob'], 'Bob is on his own');
   assert.equal((await s.post('/seek', { t: 150 }, { as: 'Bob' })).status, 204, 'on his own, Bob can move the DJ\'s song');
   assert.ok((await s.log('Bob')).includes('Bob: jumped to 2:30'));
@@ -70,7 +70,7 @@ test('when a song ends, the next one plays and the old files are deleted (and a 
   const short = song(1, 'Short song', 'Alice', { duration: 4 });
   const s = await start({ initial: { current: short, queue: [song(2, 'Next song', 'Bob')] } });
   const oldFile = path.join(s.dir, 'data', 'downloads', short.file);
-  const st = await waitFor(async () => { const x = await s.state(); return x.current?.title === 'Next song' && x; }, 12000, 'the next song');
+  const st = await s.until(async () => { const x = await s.state(); return x.current?.title === 'Next song' && x; }, 'the next song');
   assert.equal(st.queue.length, 0);
   await waitFor(() => !fs.existsSync(oldFile), 3000, 'the old file to be deleted');
   const { file, ...noFile } = song(1, 'No file', 'Alice', { duration: 1 });

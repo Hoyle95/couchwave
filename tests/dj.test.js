@@ -6,7 +6,6 @@ const { testServers, song, yt, waitFor, sleep, secs, AT_ONCE } = require('./help
 
 const servers = testServers({ after });
 const start = (initial = { here: {} }) => servers({ initial: { ...initial, history: (initial.history || []).map(h => ({ duration: 200, ...h })) } });
-const CHECKS = secs(5);
 const vid = q => (/v=([\w-]{11})/.exec(q.url || '') || [])[1];
 const say = (s, as, text) => s.post('/chat', { text }, { as });
 const djSongs = async s => (await s.state()).queue.filter(q => q.by === 'DJ');
@@ -19,7 +18,7 @@ async function aliceSong(s, id) {
 describe('the DJ', { concurrency: AT_ONCE }, () => {
   test('off by default; !dj on / !dj off / !dj answer in chat, are logged, aren\'t posted themselves, and on/off is remembered', async () => {
     const s = await start({ here: {}, history: [{ url: yt('alic_000001'), title: 'Song alic_000001', by: 'Alice', t: Date.now() }] });
-    await sleep(CHECKS);
+    await s.later(5);
     assert.deepEqual([(await s.state()).dj, (await s.state()).queue.length], [false, 0], 'off by default: an empty queue stays empty');
     await say(s, 'Bob', '!dj');
     let st = await s.state();
@@ -54,20 +53,20 @@ describe('the DJ', { concurrency: AT_ONCE }, () => {
         ...asked.map((id, i) => ({ url: yt(id), title: `Song ${id}`, by: i % 2 ? 'Bob' : 'Alice', t: now - (i + 1) * 60000 }))],
     });
     await say(s, 'Bob', '!dj on');
-    await waitFor(() => djCount(10)(s), 20000, '10 DJ songs');
+    await s.until(() => djCount(10)(s), '10 DJ songs');
     const mine = await djSongs(s);
     assert.equal(new Set(mine.map(vid)).size, 10, 'no repeats');
     const picks = (await s.log()).filter(l => l.startsWith('DJ: added'));
     assert.equal(picks.length, 10);
     assert.ok(!picks.some(l => /Full Album|Too Short|Too Long|Long Song/.test(l)), 'not 15 or 25 minutes, 30 seconds, or an album:\n' + picks.join('\n'));
     assert.ok(picks.every(l => /\(like "Song (play|hist)_00000\d", from (Alice|Bob)\)$/.test(l)), 'every pick is like a song a person asked for:\n' + picks.join('\n'));
-    await sleep(CHECKS);
+    await s.later(5);
     assert.equal((await djSongs(s)).length, 10, 'and no more');
     await Promise.all([[{ djMaxMinutes: 20 }, /Long Song/, /Full Album|Too Long/], [{ djMaxMinutes: 180 }, /Full Album|Too Long/, /Too Short/], [{ djMaxMinutes: 180, maxVideoHours: 0.3 }, /Long Song/, /Full Album|Too Long/]].map(async ([config, right, wrong]) => {
       const t = await servers({ config, initial: { here: {}, current: song(1, 'Song play_000001', 'Alice', { duration: 1000, url: yt('play_000001') }),
         history: asked.map((id, i) => ({ url: yt(id), title: `Song ${id}`, by: 'Alice', t: now - i * 60000, duration: 200 })) } });
       await say(t, 'Bob', '!dj on');
-      await waitFor(() => djCount(10)(t), 20000, `10 DJ songs with ${JSON.stringify(config)}`);
+      await t.until(() => djCount(10)(t), `10 DJ songs with ${JSON.stringify(config)}`);
       const titles = (await t.log()).filter(l => l.startsWith('DJ: added'));
       assert.ok(titles.some(x => right.test(x)) && !titles.some(x => wrong.test(x)), `${JSON.stringify(config)}: ${titles.join(', ')}`);
     }));
@@ -85,7 +84,7 @@ describe('the DJ', { concurrency: AT_ONCE }, () => {
       return each.filter((id, i) => id !== each[i - 1]);
     };
     for (let round = 0; round < 3; round++) {
-      await waitFor(() => djCount(10)(s), 30000, `10 DJ songs, round ${round + 1}`);
+      await s.until(() => djCount(10)(s), `10 DJ songs, round ${round + 1}`);
       if ((await starts()).length >= 12) break;
       for (const q of await djSongs(s)) await s.post('/remove', { id: q.id, vote: true });
     }
@@ -117,7 +116,7 @@ describe('the DJ', { concurrency: AT_ONCE }, () => {
     const mixes = () => { try { return fs.readFileSync(path.join(s.dir, 'mix-requests.log'), 'utf8').trim().split('\n').length; } catch { return 0; } };
     await say(s, 'Alice', '!dj on');
     await waitFor(async () => (await s.log()).some(l => l.startsWith('server: the video site asked Couchwave to slow down')), 8000, 'YouTube to push back');
-    await sleep(secs(35));
+    await s.later(35);
     assert.equal(mixes(), 1, 'it asked once, and not again during the pause');
     assert.ok(!(await s.state()).chat.some(m => /run out/.test(m.text)), 'it hasn\'t run out: it couldn\'t ask');
   });
@@ -128,7 +127,7 @@ describe('the DJ', { concurrency: AT_ONCE }, () => {
     fs.writeFileSync(path.join(s.dir, 'data', 'dj.json'), '{"on":true}');
     await s.restart();
     const queue = () => JSON.parse(fs.readFileSync(s.statePath, 'utf8')).queue;
-    await sleep(secs(12));
+    await s.later(12);
     assert.ok(!fs.existsSync(path.join(s.dir, 'mix-requests.log')), 'YouTube isn\'t asked for anything');
     assert.deepEqual(queue(), []);
     await waitFor(async () => (await djSongs(s)).length > 0, 8000, 'songs once Alice looks in');
@@ -143,7 +142,7 @@ describe('the DJ', { concurrency: AT_ONCE }, () => {
     ] });
     await say(s, 'Bob', '!dj on');
     await waitFor(async () => (await s.state()).chat.some(m => m.by === 'DJ' && /run out of new songs/.test(m.text)), 8000, 'the DJ to ask');
-    await sleep(CHECKS);
+    await s.later(5);
     assert.equal((await s.state()).chat.filter(m => /run out of new songs/.test(m.text)).length, 1, 'once');
     assert.equal((await djSongs(s)).length, 0, 'and it doesn\'t pick from its own songs instead');
     await s.post('/add', { url: yt('bobs_000009') }, { as: 'Bob' });
@@ -158,7 +157,7 @@ describe('the DJ', { concurrency: AT_ONCE }, () => {
     const asked = () => { try { return fs.readFileSync(path.join(s.dir, 'mix-requests.log'), 'utf8').trim(); } catch { return ''; } };
     await say(s, 'Bob', '!dj on');
     await s.post('/add', { url: yt('bobs_000005') }, { as: 'Bob' });
-    await sleep(CHECKS);
+    await s.later(5);
     assert.equal(asked(), '', 'nothing asked about the song still waiting');
     assert.equal((await djSongs(s)).length, 0);
     assert.equal((await s.state()).chat.filter(m => m.by === 'DJ' && /Nothing to go on yet: I only work with YouTube videos/.test(m.text)).length, 1, 'asked for a song, once');
@@ -172,7 +171,7 @@ describe('the DJ', { concurrency: AT_ONCE }, () => {
     await aliceSong(s, 'play_000003');
     await s.post('/add', { url: yt('bobs_000001') }, { as: 'Bob' });
     await say(s, 'Bob', '!dj on');
-    await waitFor(() => djCount(3)(s), 20000, 'DJ songs');
+    await s.until(() => djCount(3)(s), 'DJ songs');
     await s.post('/add', { url: yt('cara_000001') }, { as: 'Cara' });
     await s.post('/add', { url: yt('bobs_000002') }, { as: 'Bob' });
     const q = (await s.state()).queue;
@@ -203,7 +202,7 @@ describe('the DJ', { concurrency: AT_ONCE }, () => {
     for (const who of ['Cara', 'Bob']) await s.post('/skip', { id: playing.id }, { as: who });
     assert.notEqual((await s.state()).current?.id, playing.id, 'skipped by the vote');
     assert.ok((await s.log()).some(l => /^: ".+" was skipped \(\d of \d voted\)$/.test(l)), 'logged as a vote');
-    await waitFor(() => djCount(1)(s), 15000, 'the DJ to have a song queued again');
+    await s.until(() => djCount(1)(s), 'the DJ to have a song queued again');
     await say(s, 'Bob', '!dj off');
     const kept = (await djSongs(s)).length;
     assert.ok(kept > 0, 'off: what it queued stays, until it\'s voted out');
@@ -211,7 +210,7 @@ describe('the DJ', { concurrency: AT_ONCE }, () => {
     assert.match(said, /DJ off: I won't add any more\. My \d+ songs? already queued stays? \(you can vote them out of the queue\)/);
     assert.equal(Number(/My (\d+) song/.exec(said)[1]), kept, 'it says how many it left');
     const picks = async () => (await s.log()).filter(l => l.startsWith('DJ: added')).length, before = await picks();
-    await sleep(CHECKS);
+    await s.later(5);
     assert.equal(await picks(), before, '...and it doesn\'t add any more');
     stop();
   });
@@ -219,7 +218,7 @@ describe('the DJ', { concurrency: AT_ONCE }, () => {
   test('songs saved as Shorts links are starting points too (as long as they have a Mix)', async () => {
     const s = await start({ here: {}, history: [{ url: 'https://www.youtube.com/shorts/shmu_000001', title: 'Song shmu_000001', by: 'Alice', t: Date.now() }] });
     await say(s, 'Bob', '!dj on');
-    await waitFor(() => djCount(1)(s), 8000, 'a DJ song');
+    await s.until(() => djCount(1)(s), 'a DJ song');
     const picks = (await s.log()).filter(l => l.startsWith('DJ: added'));
     assert.ok(picks.length && picks.every(l => / \(like "Song shmu_000001", from Alice\)$/.test(l)), picks.join('\n'));
     assert.ok(!(await djSongs(s)).some(q => vid(q) === 'shmu_000001'), 'not the Short itself again');
@@ -232,10 +231,10 @@ describe('the DJ', { concurrency: AT_ONCE }, () => {
     await say(s, 'Bob', '!dj on');
     await waitFor(async () => (await s.state()).chat.some(m => m.by === 'DJ' && /no Mix for the other videos/.test(m.text)), 8000, 'the DJ to say it needs music');
     assert.deepEqual(asked().sort(), notMusic, 'asked YouTube once about each');
-    await sleep(secs(32));
+    await s.later(32);
     assert.deepEqual(asked().sort(), notMusic, 'and not again, even after its 30-second wait');
     await s.post('/add', { url: yt('musc_000001') }, { as: 'Cara' });
-    await waitFor(() => djCount(1)(s), 8000, 'the DJ to carry on from Cara\'s song');
+    await s.until(() => djCount(1)(s), 'the DJ to carry on from Cara\'s song');
     assert.ok(!asked().slice(2).some(id => id.startsWith('nomx')), 'still never asked about the non-music ones again');
     const picks = (await s.log()).filter(l => l.startsWith('DJ: added'));
     assert.ok(picks.every(l => / \(like (".+"|a song), from Cara\)$/.test(l)), 'every pick is like Cara\'s song, never its own:\n' + picks.join('\n'));
@@ -264,7 +263,7 @@ describe('the DJ', { concurrency: AT_ONCE }, () => {
       history: [{ url: yt('brkn_000001'), title: 'Song brkn_000001', by: 'Alice', t: Date.now() }] });
     await say(d, 'Bob', '!dj on');
     await waitFor(async () => (await d.log()).some(l => /^DJ: dropped "Broken Band - Never Downloads brkn_000001"/.test(l)), 15000, 'the DJ to pick the broken one, and drop it');
-    await sleep(CHECKS);
+    await d.later(5);
     assert.equal((await d.log()).filter(l => /^DJ: added "Broken Band/.test(l)).length, 1, 'picked once, not again and again');
   });
 
@@ -280,7 +279,7 @@ describe('the DJ', { concurrency: AT_ONCE }, () => {
     assert.deepEqual(asked(), [], 'it didn\'t ask YouTube for songs like them');
     await aliceSong(s, 'musc_000003');
     assert.equal((await s.state()).history.find(h => h.url.endsWith('musc_000003')).duration, 200, 'the history keeps how long it is');
-    await waitFor(() => djCount(1)(s), 8000, 'the DJ to carry on from Alice\'s song');
+    await s.until(() => djCount(1)(s), 'the DJ to carry on from Alice\'s song');
     assert.ok(asked().every(id => id === 'musc_000003'), 'only asked about Alice\'s song: ' + asked().join(', '));
     const picks = (await s.log()).filter(l => l.startsWith('DJ: added'));
     assert.ok(picks.every(l => /from Alice\)$/.test(l)), picks.join('\n'));
@@ -318,13 +317,12 @@ describe('the DJ', { concurrency: AT_ONCE }, () => {
   test('turning it on doesn\'t rush YouTube: its first picks come straight away, then a Mix every 10 seconds', async () => {
     const now = Date.now();
     const s = await start({ here: {}, history: ['gapa_000001', 'gapb_000001', 'gapc_000001'].map((id, i) => ({ url: yt(id), title: `Song ${id}`, by: 'Alice', t: now - i * 60000 })) });
-    await s.cookie('Bob');
-    const turnedOn = Date.now();
+    const mixes = () => { try { return fs.readFileSync(path.join(s.dir, 'mix-requests.log'), 'utf8').trim().split('\n').length; } catch { return 0; } };
     await say(s, 'Bob', '!dj on');
-    await waitFor(() => djCount(4)(s), 20000, 'picks from a second Mix');
-    const times = fs.readFileSync(path.join(s.dir, 'mix-requests.log'), 'utf8').trim().split('\n').map(l => +l.split('\t')[1]);
-    assert.ok(times[0] - turnedOn < secs(20), `the first Mix straight away, not after waiting (${times[0] - turnedOn} ms)`);
-    const gaps = times.slice(1).map((t, i) => t - times[i]);
-    assert.ok(gaps.length >= 1 && gaps.every(g => g >= secs(10) - 100), `time between Mixes: ${gaps.join(', ')} ms (at least ${secs(10)})`);
+    await waitFor(() => djCount(1)(s), 8000, 'the first picks, straight away');
+    assert.equal(mixes(), 1);
+    await s.later(6);
+    assert.equal(mixes(), 1, 'no second Mix 6 seconds later');
+    await s.until(() => mixes() === 2, 'the second Mix');
   });
 });

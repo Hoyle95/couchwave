@@ -86,7 +86,7 @@ describe('vote to skip', { concurrency: AT_ONCE }, () => {
     await s.post('/bye', undefined, { as: 'Cara' });
     await vote(s, 'Alice', 1);
     await s.post('/bye', undefined, { as: 'Bob' }); await sleep(100); await s.state('Bob');
-    await sleep(secs(2));
+    await s.later(2);
     assert.equal(await title(s), 'Song A', 'Bob reloading didn\'t skip it');
     await waitFor(async () => (await s.state()).users.length === 2, secs(15), 'Cara to drop off the online list');
     assert.equal(await title(s), 'Song A', '1 of 2 still not enough');
@@ -107,10 +107,10 @@ describe('vote to skip', { concurrency: AT_ONCE }, () => {
     assert.deepEqual(st.skip.voters, ['Alice']);
     assert.deepEqual(st.queue.find(q => q.id === 3).removeVoters, ['Bob']);
     await s.stop();
-    await sleep(secs(12));
+    await s.later(12);
     await s.start();
     await s.state('Alice');
-    await sleep(secs(3));
+    await s.later(3);
     assert.equal(await title(s), 'Song A', 'a slow restart: the first one back doesn\'t win alone, while the others are still coming back');
   });
 

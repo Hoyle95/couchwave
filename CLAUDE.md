@@ -52,6 +52,9 @@ in [docs/FEATURES.md](docs/FEATURES.md#for-developers); how people install and r
   `install.ps1` also run the installers on fresh machines (`install.yml`), and changes to the server or the Docker
   files build and try the Docker image (`docker.yml`). Check those runs after pushing:
   Linux and Windows differ in file watching, line endings and process handling, and CI machines are slower.
+- Don't wait for real time in a test: `await s.later(60)` moves a test server's own clock on by a minute at once, and
+  `s.until(…)` moves it on until something is true (`tests/fakes/clock.js`). Only downloads, files and the page itself
+  need real waiting.
 - A test that fails only under load is usually measuring the wrong thing: fix what it measures rather than
   just raising a time limit. (On a busy PC the whole test browser can pause for seconds: `waitFor` in
   `tests/helpers.js` doesn't count that time, so it isn't the cause.)

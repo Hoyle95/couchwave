@@ -138,7 +138,7 @@ test('searching from the pop-up: up to 5 results, best first, marked when alread
 test('what searches found is remembered for adding (its name and length) only for the last 500 songs and 15 minutes', async () => {
   let s = await servers({ initial: playing });
   const people = Array.from({ length: 13 }, (_, i) => `Searcher ${i}`);
-  const search = async (q, i = 0) => { for (;;) { const r = await s.post('/search', { q }, { as: people[i % people.length] }); if (r.status !== 429) return r.json.songs; await sleep(150); } };
+  const search = async (q, i = 0) => { for (;;) { const r = await s.post('/search', { q }, { as: people[i % people.length] }); if (r.status !== 429) return r.json.songs; await s.later(10); } };
   const nameOnAdding = async url => { await s.post('/add', { url }); return (await inQueue(s, q => q.url === url)).title; };
   const found = [];
   for (let i = 0; i <= 101; i++) found.push(await search(`five ${i}`, i));
@@ -146,11 +146,11 @@ test('what searches found is remembered for adding (its name and length) only fo
   assert.notEqual(await nameOnAdding(found[0][0].url), 'five 0 - result 1', 'the oldest is forgotten once 500 newer ones are remembered');
   assert.equal(await nameOnAdding(found[2][0].url), 'five 2 - result 1', 'the ones just after it are still known: forgotten for the number, not their age');
   assert.equal(await nameOnAdding(found[101][0].url), 'five 101 - result 1', 'a recent one is still known');
-  s = await servers({ env: { COUCHWAVE_TIME_SCALE: '0.01' }, initial: playing });
+  s = await servers({ initial: playing });
   const aged = (await search('five aged'))[1];
-  await sleep(9500);
+  await s.later(901);
   await search('five later');
-  assert.notEqual(await nameOnAdding(aged.url), 'five aged - result 2', 'forgotten after 15 minutes (9 seconds here, with a faster clock)');
+  assert.notEqual(await nameOnAdding(aged.url), 'five aged - result 2', 'forgotten after 15 minutes');
 });
 
 test('lots of searches and playlists at once: YouTube is read 3 at a time, the rest wait their turn; a search given up on in the pop-up stops (also when its answer waits behind another on the same connection) or never starts; a full queue (500 songs) takes no more', async () => {
@@ -240,7 +240,7 @@ test('a big playlist: the first 100 songs, fitted in fairly around other people\
   let q = (await s.state()).queue;
   assert.equal(q.filter(x => x.by === 'Alice').length, 100);
   assert.equal(q.findIndex(x => x.url === yt('bobs_000002')), 3, 'Bob\'s next song goes 4th, not after all 100');
-  q = await waitFor(async () => { const q = (await s.state()).queue; return q.filter(x => x.status === 'ready').length >= 20 && q; }, 10000, 'the top 20 to download');
+  q = await s.until(async () => { const q = (await s.state()).queue; return q.filter(x => x.status === 'ready').length >= 20 && q; }, 'the top 20 to download');
   assert.ok(q.slice(21).every(x => x.status === 'waiting'), 'the rest wait until they move up (the 21st may be one that downloaded before Bob\'s song pushed it down)');
 });
 
@@ -279,8 +279,8 @@ test('a download that fails says why; YouTube\'s hiccups are retried by themselv
 });
 
 test('YouTube pushing back (rate limit or bot check) pauses downloads for the whole room; then one song at a time tries, taking turns, until a few have worked', async () => {
-  const s = await servers({ config: { downloadsAtOnce: 3 }, initial: playing, env: { COUCHWAVE_TIME_SCALE: '0.01' } });
-  const blocked = path.join(s.dir, 'youtube-pushes-back'), PAUSE = 60 * 1000 * 0.01, songs = ['slow_push01', 'slow_push02', 'slow_push03'];
+  const s = await servers({ config: { downloadsAtOnce: 3 }, initial: playing });
+  const blocked = path.join(s.dir, 'youtube-pushes-back'), songs = ['slow_push01', 'slow_push02', 'slow_push03'];
   const tries = () => { try { return fs.readFileSync(path.join(s.dir, 'download-tries.log'), 'utf8').trim().split('\n').map(l => l.split('\t')).map(([id, t]) => ({ id, t: +t })); } catch { return []; } };
   fs.writeFileSync(blocked, 'rate');
   for (const id of songs) await s.post('/add', { url: yt(id) });
@@ -290,14 +290,18 @@ test('YouTube pushing back (rate limit or bot check) pauses downloads for the wh
   assert.ok(q.filter(x => x.status === 'failed').every(x => x.retrying && x.retryIn >= 0), 'the page is told when each tries again');
   assert.ok((await s.log()).includes('server: the video site asked Couchwave to slow down (rate limit), so downloads wait a minute, then go one at a time until a few have worked'), 'Activity says why');
   fs.writeFileSync(blocked, 'bot');
-  await waitFor(() => tries().length >= 5, 12000, 'two more tries');
+  await s.later(45);
+  assert.equal(tries().length, 3, 'nothing tries for the first minute');
+  await s.until(() => tries().length === 4, 'one try after it');
+  await waitFor(async () => (await s.state()).queue.some(x => x.error === 'Bot check'), 5000, 'a try that met the bot check');
+  await s.later(100);
+  assert.equal(tries().length, 4, 'then the pause is twice as long');
+  await s.until(() => tries().length === 5, 'the next try');
   const t = tries();
   assert.deepEqual(t.slice(3, 5).map(x => x.id), ['slow_push01', 'slow_push02'], 'after each pause, one song tries, taking turns');
-  assert.ok(t[3].t - t[2].t >= PAUSE * 0.9 && t[4].t - t[3].t >= PAUSE * 1.8, `the pause doubles each time: ${t.map(x => x.t - t[0].t)}`);
-  await waitFor(async () => (await s.state()).queue.some(x => x.error === 'Bot check'), 12000, 'a try that met the bot check');
   fs.rmSync(blocked);
   const unblocked = tries().length;
-  await waitFor(async () => (await s.state()).queue.every(x => x.status === 'ready'), 12000, 'all three to download once one works');
+  await s.until(async () => (await s.state()).queue.every(x => x.status === 'ready'), 'all three to download once one works');
   const after = tries().slice(unblocked);
   assert.ok(after[1].t - after[0].t >= 40, `on its own: the others start once it has worked (${after.map(x => x.t - after[0].t)})`);
   assert.ok((await s.log()).includes('server: downloads are back to normal: the video site is answering again'), 'and Activity says when it\'s over');
@@ -403,12 +407,15 @@ test('delete (even mid-download) and undo; but not if someone has added the song
 });
 
 test('undo lasts 10 minutes', async () => {
-  const s = await servers({ env: { COUCHWAVE_TIME_SCALE: '0.01' }, initial: playing });
+  const s = await servers({ initial: playing });
   await s.post('/add', { url: yt('undo_000002') });
   const q = await waitFor(() => inQueue(s, () => true), 3000, 'the song');
   await s.post('/remove', { id: q.id });
   assert.ok((await s.state()).log.some(e => e.undo === q.id), 'Undo shows straight away');
-  await waitFor(async () => !(await s.state()).log.some(e => e.undo === q.id), 12000, 'the Undo button to go after 10 (sped-up) minutes');
+  await s.later(590);
+  assert.ok((await s.state()).log.some(e => e.undo === q.id), 'and is still there just before 10 minutes');
+  await s.later(15);
+  assert.ok(!(await s.state()).log.some(e => e.undo === q.id), 'then goes');
   await s.post('/undo', { id: q.id });
   assert.equal((await s.state()).queue.length, 0, 'too late to bring it back');
 });
@@ -521,7 +528,7 @@ const openPage = async s => {
 test('searching is quicker while someone has the page open: one yt-dlp waits ready, any search reaches it whole, another takes its place, and it goes when everyone has', async () => {
   const s = await start();
   await search(s, 'nobody watching');
-  await sleep(secs(5));
+  await s.later(5);
   assert.equal(early(s, 'waiting').length, 0, 'none while nobody has it open');
   const close = await openPage(s);
   for (const [i, q] of ['mambo #5', 'björk jóga', '宇多田ヒカル & "x" 100%'].entries()) {
@@ -533,7 +540,7 @@ test('searching is quicker while someone has the page open: one yt-dlp waits rea
   assert.ok(!/Reading URLs/.test(s.logText()));
   await waitFor(() => early(s, 'waiting').length === 4, 5000, 'the next one');
   const last = early(s, 'waiting').at(-1);
-  await sleep(secs(5));
+  await s.later(5);
   assert.equal(early(s, 'waiting').length, 4, 'only ever one');
   assert.ok(running(last));
   close();
@@ -551,7 +558,7 @@ test('two searches at the same moment, or one that finds the waiting yt-dlp brok
   assert.equal((await search(s, 'fails halfway')).json.songs[0].title, 'fails halfway - top result');
   fs.writeFileSync(path.join(s.dir, 'early-breaks'), '');
   await waitFor(() => early(s, 'waiting').length === 3, 5000, 'one that stops by itself');
-  await sleep(secs(8));
+  await s.later(8);
   assert.equal(early(s, 'waiting').length, 3, 'not started over and over');
   assert.equal((await search(s, 'without it')).json.songs[0].title, 'without it - top result');
   close();

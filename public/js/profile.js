@@ -66,7 +66,9 @@ const isDark = () => (document.documentElement.dataset.theme || (matchMedia('(pr
 function showTheme() {
   const { look } = document.documentElement.dataset, mode = isDark() ? 'dark' : 'light';
   for (const b of document.querySelectorAll('.pick')) b.setAttribute('aria-pressed', (b.dataset.look || b.dataset.mode) === (b.dataset.look ? look : mode));
+  $('lavaPick').hidden = look !== 'lava';
   $('themeColor').content = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
+  drawLava();
 }
 function pickLook(e, el) {
   setLook(el.dataset.look);
@@ -80,51 +82,77 @@ function pickMode(e, el) {
 }
 function showThemePop(open) {
   $('themePop').hidden = !open;
+  if (open) showLavaColour();
   $('theme').setAttribute('aria-expanded', open);
 }
 const toggleThemePop = () => showThemePop($('themePop').hidden);
 document.addEventListener('click', e => { if (!e.target.closest('.themeWrap')) showThemePop(false); }, true);
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('themePop').hidden) { showThemePop(false); $('theme').focus(); } });
-for (const s of SHEETS) s.addEventListener('load', showTheme);
-matchMedia('(prefers-color-scheme: light)').addEventListener('change', showTheme);
-showTheme();
 
-// ---------- Colour picker ----------
+// ---------- Colour picker, for people and for the lava ----------
 const SWATCHES = ['#ef4444', '#f97316', '#f59e0b', '#eab308', '#84cc16', '#22c55e',
                   '#14b8a6', '#06b6d4', '#3b82f6', '#6366f1', '#a855f7', '#ec4899'];
-$('swatches').innerHTML = SWATCHES.map(c =>
-  `<button type="button" data-c="${c}" style="background:${c}" title="${c}"></button>`).join('');
+const NO_FILL = 'autocomplete="off" data-protonpass-ignore="true" data-1p-ignore data-lpignore="true" data-bwignore="true"';
+function colourPicker(root, { get, set }) {
+  root.innerHTML = `<div class="wheel"><div class="wheelDark"></div><div class="wheelDot"></div></div>
+    <input class="bright" type="range" min="0" max="100" step="1" aria-label="Brightness" title="Brightness">
+    <div class="pop-inputs"><label>HEX <input class="hexIn" maxlength="7" spellcheck="false" data-form-type="other" ${NO_FILL}></label>
+    ${['R', 'G', 'B'].map(c => `<label>${c} <input class="rgbIn" type="number" min="0" max="255" ${NO_FILL}></label>`).join('')}</div>
+    <div class="swatches">${SWATCHES.map(c => `<button type="button" data-c="${c}" style="background:${c}" title="${c}"></button>`).join('')}</div>`;
+  const part = q => root.querySelector('.' + q), rgbIn = [...root.querySelectorAll('.rgbIn')];
+  const wheel = part('wheel'), dot = part('wheelDot'), bright = part('bright'), hexIn = part('hexIn');
+  let cur = { h: 0, s: 0, v: 1 }, dragging = false;
 
+  const draw = (hex, skip) => {
+    const R = 100, a = cur.h * Math.PI / 180;
+    dot.style.left = R + Math.sin(a) * cur.s * R + 'px';
+    dot.style.top = R - Math.cos(a) * cur.s * R + 'px';
+    dot.style.background = hex;
+    part('wheelDark').style.opacity = 1 - cur.v;
+    bright.value = Math.round(cur.v * 100);
+    bright.style.background = `linear-gradient(90deg, #000, ${toHex(hsvToRgb(cur.h, cur.s, 1))})`;
+    if (skip !== 'hex') { hexIn.value = hex; hexIn.classList.remove('bad'); }
+    if (skip !== 'rgb') hexToRgb(hex).forEach((v, i) => { rgbIn[i].value = v; });
+    for (const btn of part('swatches').children) btn.classList.toggle('on', btn.dataset.c === hex);
+  };
+  const pick = (hsv, hex = toHex(hsvToRgb(hsv.h, hsv.s, hsv.v)), skip) => { cur = hsv; draw(hex, skip); set(hex); };
+  const pickHex = (hex, skip) => pick(rgbToHsv(...hexToRgb(hex)), hex, skip);
+  const show = () => { const hex = get(); cur = rgbToHsv(...hexToRgb(hex)); draw(hex); };
+
+  const wheelAt = e => {
+    const r = wheel.getBoundingClientRect(), R = r.width / 2, dx = e.clientX - r.left - R, dy = e.clientY - r.top - R;
+    return { h: (Math.atan2(dx, -dy) * 180 / Math.PI + 360) % 360, s: Math.min(1, Math.hypot(dx, dy) / R), v: cur.v < 0.05 ? 1 : cur.v };
+  };
+  wheel.onpointerdown = e => { dragging = true; wheel.setPointerCapture(e.pointerId); pick(wheelAt(e)); };
+  wheel.onpointermove = e => { if (dragging) pick(wheelAt(e)); };
+  wheel.onpointerup = e => { if (dragging) { dragging = false; pick(wheelAt(e)); } };
+  bright.oninput = () => pick({ ...cur, v: bright.value / 100 });
+  hexIn.oninput = () => {
+    const hex = parseHex(hexIn.value);
+    hexIn.classList.toggle('bad', !hex && hexIn.value.trim() !== '');
+    if (hex) pickHex(hex, 'hex');
+  };
+  hexIn.onchange = () => { const hex = parseHex(hexIn.value); if (hex) pickHex(hex); else show(); };
+  const readRgb = () => {
+    const vals = rgbIn.map(el => el.value.trim());
+    return vals.some(x => x === '' || isNaN(x)) ? null : toHex(vals.map(x => Math.max(0, Math.min(255, Math.round(+x)))));
+  };
+  for (const el of rgbIn) {
+    el.oninput = () => { const hex = readRgb(); if (hex) pickHex(hex, 'rgb'); };
+    el.onchange = () => { const hex = readRgb(); if (hex) pickHex(hex); else show(); };
+  }
+  part('swatches').onclick = e => { const b = e.target.closest('button'); if (b) pickHex(b.dataset.c); };
+  root.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); e.target.blur(); } });
+  return show;
+}
+
+// ---------- Your picture and colour ----------
 function paintMe() {
   const f = face(myName);
   for (const el of [$('meAvatar'), $('popAvatar'), $('joinAvatar')]) { el.style.background = avatarBg(myName); el.textContent = f; }
   for (const el of [$('me'), $('popName')]) el.style.color = nameColor(myName);
   $('popName').textContent = myName || 'You';
   for (const b of $('facePick').querySelectorAll('button')) b.classList.toggle('on', b.dataset.e === f);
-}
-
-let cur = { h: 0, s: 0, v: 1 };
-
-function drawPicker(hex, skip) {
-  const R = 100, a = cur.h * Math.PI / 180;
-  $('wheelDot').style.left = R + Math.sin(a) * cur.s * R + 'px';
-  $('wheelDot').style.top = R - Math.cos(a) * cur.s * R + 'px';
-  $('wheelDot').style.background = hex;
-  $('wheelDark').style.opacity = 1 - cur.v;
-  $('valSlider').value = Math.round(cur.v * 100);
-  $('valSlider').style.background = `linear-gradient(90deg, #000, ${toHex(hsvToRgb(cur.h, cur.s, 1))})`;
-  const [r, g, b] = hexToRgb(hex);
-  if (skip !== 'hex') { $('hexIn').value = hex; $('hexIn').classList.remove('bad'); }
-  if (skip !== 'rgb') { $('rIn').value = r; $('gIn').value = g; $('bIn').value = b; }
-  for (const btn of $('swatches').children) btn.classList.toggle('on', btn.dataset.c === hex);
-}
-
-function apply(hsv, { hex, skip } = {}) {
-  cur = hsv;
-  hex = hex || toHex(hsvToRgb(cur.h, cur.s, cur.v));
-  drawPicker(hex, skip);
-  colors[myName] = myPick.color = hex;
-  showLook();
 }
 function setFace(em) {
   faces[myName] = myPick.face = em;
@@ -135,6 +163,9 @@ function showLook() {
   repaintPerson(myName);
   lastColorsKey = '';
 }
+const myHex = () => own(colors, myName)
+  || toHex(getComputedStyle($('meAvatar')).backgroundColor.match(/\d+/g).slice(0, 3).map(Number));
+const showMyColour = colourPicker($('myColour'), { get: myHex, set: hex => { colors[myName] = myPick.color = hex; showLook(); } });
 
 // ---------- Saving the look once the picker closes ----------
 let lookSent = {};
@@ -154,56 +185,14 @@ function closeColorPop() {
   if (changes.length) Promise.all(changes.map(([url, body]) => post(url, body))).then(() => poll());
 }
 $('facePick').onclick = e => { const b = e.target.closest('button[data-e]'); if (b) setFace(b.dataset.e); };
-$('colorPop').onkeydown = e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); e.target.blur(); } };
-const myHex = () => own(colors, myName)
-  || toHex(getComputedStyle($('meAvatar')).backgroundColor.match(/\d+/g).slice(0, 3).map(Number));
 
 function toggleColorPop(e) {
   e.stopPropagation();
-  const pop = $('colorPop');
-  if (!pop.hidden) return closeColorPop();
-  pop.hidden = false;
+  if (!$('colorPop').hidden) return closeColorPop();
+  $('colorPop').hidden = false;
   lookSent = { color: own(colors, myName), face: own(faces, myName) };
-  const hex = myHex(); cur = rgbToHsv(...hexToRgb(hex)); drawPicker(hex);
+  showMyColour();
 }
 $('colorPop').onclick = e => e.stopPropagation();
 document.addEventListener('click', () => { closeColorPop(); $('emojiPop').hidden = true; $('reactPop').hidden = true; $('gifPop').hidden = true; });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeColorPop(); });
-
-let dragging = false;
-function wheelAt(e) {
-  const r = $('wheel').getBoundingClientRect(), R = r.width / 2;
-  const dx = e.clientX - r.left - R, dy = e.clientY - r.top - R;
-  const h = (Math.atan2(dx, -dy) * 180 / Math.PI + 360) % 360;
-  return { h, s: Math.min(1, Math.hypot(dx, dy) / R), v: cur.v < 0.05 ? 1 : cur.v };
-}
-$('wheel').onpointerdown = e => { dragging = true; $('wheel').setPointerCapture(e.pointerId); apply(wheelAt(e)); };
-$('wheel').onpointermove = e => { if (dragging) apply(wheelAt(e)); };
-$('wheel').onpointerup = e => { if (dragging) { dragging = false; apply(wheelAt(e)); } };
-
-$('valSlider').oninput = e => apply({ ...cur, v: e.target.value / 100 });
-
-$('hexIn').oninput = e => {
-  const hex = parseHex(e.target.value);
-  e.target.classList.toggle('bad', !hex && e.target.value.trim() !== '');
-  if (hex) apply(rgbToHsv(...hexToRgb(hex)), { hex, skip: 'hex' });
-};
-$('hexIn').onchange = e => {
-  const hex = parseHex(e.target.value);
-  if (hex) apply(rgbToHsv(...hexToRgb(hex)), { hex }); else drawPicker(myHex());
-};
-
-const readRgb = () => {
-  const vals = ['rIn', 'gIn', 'bIn'].map(id => $(id).value.trim());
-  if (vals.some(x => x === '' || isNaN(x))) return null;
-  return vals.map(x => Math.max(0, Math.min(255, Math.round(+x))));
-};
-for (const id of ['rIn', 'gIn', 'bIn']) {
-  $(id).oninput = () => { const rgb = readRgb(); if (rgb) apply(rgbToHsv(...rgb), { hex: toHex(rgb), skip: 'rgb' }); };
-  $(id).onchange = () => { const rgb = readRgb(); if (rgb) apply(rgbToHsv(...rgb), { hex: toHex(rgb) }); else drawPicker(myHex()); };
-}
-
-$('swatches').onclick = e => {
-  const b = e.target.closest('button');
-  if (b) apply(rgbToHsv(...hexToRgb(b.dataset.c)), { hex: b.dataset.c });
-};

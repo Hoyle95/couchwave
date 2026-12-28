@@ -181,7 +181,7 @@ describe('the page in a browser', { skip: missing || false, concurrency: AT_ONCE
       .concat(document.querySelector('#users .avatar[data-who="Alice"]').textContent)`);
     await alice.click('.me .editAv');
     for (const [i, rgb] of [[0, 'rgb(239, 68, 68)'], [5, 'rgb(34, 197, 94)'], [8, 'rgb(59, 130, 246)']]) {
-      await alice.eval(`document.querySelectorAll('#swatches button')[${i}].click()`);
+      await alice.eval(`document.querySelectorAll('#myColour .swatches button')[${i}].click()`);
       assert.deepEqual((await looks()).slice(0, 3), [rgb, rgb, rgb], `swatch ${i}: the chat, Online and Activity straight away`);
     }
     const em = await alice.eval(`(b => (b.click(), b.dataset.e))([...document.querySelectorAll('#facePick button[data-e]')].find(b => !b.classList.contains('on')))`);
@@ -454,7 +454,10 @@ describe('the page in a browser', { skip: missing || false, concurrency: AT_ONCE
     for (const site of ['YouTube', 'SoundCloud', 'Dailymotion', 'Internet Archive', 'Twitch', 'Streamable', 'Bandcamp', 'up to 1.5 GB']) assert.ok(text.includes(site), site);
     await page.eval(`document.getElementById('helpDone').click()`);
     await page.send('Emulation.setDeviceMetricsOverride', { width: 360, height: 740, deviceScaleFactor: 1, mobile: true });
-    for (const look of ['modern', 'cinema', 'legacy']) assert.ok(await page.eval(`setLook('${look}'), document.getElementById('url').getBoundingClientRect().width`) > 250, `${look} on a phone: room to type`);
+    for (const look of ['modern', 'cinema', 'lava', 'legacy']) {
+      await page.eval(`setLook('${look}')`);
+      await page.waitFor(`document.getElementById('url').getBoundingClientRect().width > 250`, 5000, `room to type in ${look} on a phone`);
+    }
     noErrors(page);
     const off = await start({ initial: { current: song(1, 'Playing now', 'Zed', { duration: 100000 }), queue: [] }, config: { allowUploads: false } });
     const without = await open(off, 'Alice');
@@ -880,7 +883,7 @@ describe('the page in a browser', { skip: missing || false, concurrency: AT_ONCE
   test('every theme fits every screen, from a small phone to an ultrawide: nothing off the side, and the search box, video, controls and message box all there', async () => {
     const s = await start();
     const page = await open(s, 'Alice');
-    for (const look of ['legacy', 'cinema', 'modern']) {
+    for (const look of ['legacy', 'cinema', 'lava', 'modern']) {
       await page.eval(`localStorage.setItem('look', '${look}')`);
       await page.goto(`http://127.0.0.1:${s.port}/`);
       await page.waitFor(`document.documentElement.dataset.look === '${look}' && !document.querySelector('.me.loading')`, 5000, look);
@@ -895,6 +898,39 @@ describe('the page in a browser', { skip: missing || false, concurrency: AT_ONCE
       }
     }
     await page.send('Emulation.clearDeviceMetricsOverride');
+    noErrors(page);
+  });
+
+  test('the Lava lamp theme: panels let the moving lava through but the video doesn\'t, and its colour is picked in the theme menu, remembered, and is this browser\'s own', async () => {
+    const s = await start({ initial: { current: song(1, 'Song A', 'Zed', { duration: 10000 }) } });
+    const page = await open(s, 'Alice'), url = `http://127.0.0.1:${s.port}/`;
+    const pickable = () => page.visible('#lavaPick'), colour = name => page.eval(`document.documentElement.style.getPropertyValue('--${name}').trim()`);
+    const alpha = q => page.eval(`(() => { const c = getComputedStyle(document.querySelector('${q}')).backgroundColor.match(/[\\d.]+/g).map(Number); return c.length > 3 ? c[3] : 1; })()`);
+    await page.click('#theme');
+    assert.deepEqual([await pickable(), await page.eval(`!!document.getElementById('lava')`)], [false, false], 'nothing of it in another theme');
+    await page.click('[data-look="lava"]');
+    assert.equal(await pickable(), true);
+    for (const q of ['aside', 'main > .card', '.rest > .card', '#themePop']) { const a = await alpha(q); assert.ok(a > 0.6 && a < 1, `${q}: ${a}`); }
+    assert.equal(await alpha('.player'), 1, 'the video is solid');
+    for (const c of ['#3b82f6', '#000000', '#ffffff', '#22c55e']) {
+      await page.eval(`(() => { const el = document.querySelector('#lavaColour .hexIn'); el.value = '${c}'; el.dispatchEvent(new Event('input')); })()`);
+      assert.equal(await colour('lava'), c);
+      assert.match(await colour('lava2'), /^rgb\((\d{1,2}|1\d\d|2[0-4]\d|25[0-5]), (\d{1,2}|1\d\d|2[0-4]\d|25[0-5]), (\d{1,2}|1\d\d|2[0-4]\d|25[0-5])\)$/, c);
+    }
+    if (await page.eval(`!!lava.gl`)) {
+      const picture = () => page.eval(`(lavaPicture(performance.now()), lava.canvas.toDataURL())`), first = await picture();
+      await page.waitFor(`(lavaPicture(performance.now()), lava.canvas.toDataURL()) !== ${JSON.stringify(first)}`, 5000, 'the lava to move');
+    }
+    assert.equal((await s.state()).colors.Alice, undefined, 'not mixed up with your own colour');
+    await page.goto(url);
+    assert.deepEqual([await page.eval('document.documentElement.dataset.look'), await colour('lava')], ['lava', '#22c55e'], 'remembered');
+    await page.eval(`localStorage.setItem('lava', 'red;x'), 0`);
+    await page.goto(url);
+    assert.equal(await colour('lava'), '#ff4d2e', 'anything odd saved there: back to the usual colour');
+    await page.waitFor(`!!document.getElementById('lava')`, 5000, 'the lava');
+    await page.click('#theme');
+    await page.click('[data-look="modern"]');
+    assert.deepEqual([await pickable(), await page.visible('#lava')], [false, false]);
     noErrors(page);
   });
 

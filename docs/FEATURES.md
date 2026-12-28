@@ -51,8 +51,8 @@
 - **Works on phones**: plays with the screen locked, installs as an app, and has an audio-only mode to save data. With
   the phone locked, the next song didn't always start. This version should fix that:
   [tell us](https://github.com/Hoyle95/couchwave/issues) if it still happens.
-- **Three themes, each in light and dark**: Modern, Cinema, and Legacy (the look before Modern). Pick with the button
-  at the top right; each browser remembers its own.
+- **Four themes, each in light and dark**: Modern, Lava lamp (see-through panels over moving lava, in any colour
+  you pick), Cinema, and Legacy (the look before Modern). Pick with the button at the top right; each browser remembers its own.
 
 **Together**
 
@@ -141,7 +141,8 @@ The DJ:
 | `lib/start.js` | Starts the server: settings, the saved room, the DJ, upkeep, then the web server. |
 | `lib/room.js` | The room's state (queue, what's playing, history, chat, Activity, votes, who's here), saving it, and telling pages about changes. |
 | `lib/songs.js` | Adding songs (links, playlists, searches), queue order, removing and votes to remove. |
-| `lib/sites.js`, `lib/uploads.js` | Which sites links can come from, and files people add. |
+| `lib/sites/` | One file for each site: its links, search, name and logo. The page's lists of sites are filled from these (`all.js`). |
+| `lib/sites.js`, `lib/uploads.js` | What all sites share: whether a link is allowed and whose it is; and files people add. |
 | `lib/downloads.js` | Reading videos' details with yt-dlp, downloading, converting, loudness, retries, the site's pushback and disk space. |
 | `lib/playback.js` | Playing the next song, votes to skip, and the every-second tick. |
 | `lib/presence.js` | Who's here, joining and leaving. |
@@ -155,7 +156,7 @@ The DJ:
 | `lib/update.js` | `--update`: download, checksum, trial run, putting files in place, and going back. |
 | `lib/common.js`, `lib/tools.js` | Shared basics (folders, safe saving, times, video links), and running yt-dlp, ffmpeg and ffprobe. |
 | `lib/dj.js` | The DJ. It only uses what `lib/start.js` hands it. |
-| `public/` | What browsers load: `index.html`, `css/style.css` (the Legacy theme) and `css/cinema.css` and `css/modern.css` (the other two, each on top of it), `js/`, `fonts/` and `icons/`. |
+| `public/` | What browsers load: `index.html`, `css/style.css` (the Legacy theme) `css/cinema.css` and `css/modern.css` (each on top of it), and `css/lava.css` (on top of Modern), `js/`, `fonts/` and `icons/`. |
 | `public/js/core.js` | The page's shared basics: helpers, names, profile pictures, and drawing lists. |
 | `public/js/profile.js` | Joining, logging out, your colour and emoji, and the theme. |
 | `public/js/player.js` | Playing in sync, the controls, skip votes, full screen, reactions and the lock screen. |

@@ -18,7 +18,7 @@ body { background: var(--curtain); }
 button { color: var(--on); background: var(--accent); border-radius: 9px; box-shadow: 0 3px 0 var(--edge); }
 button:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--edge); }
 button:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
-.ghost, .iconbtn, .tab, .find, .emoji-grid button, .gifItem, #swatches button, #unmute { box-shadow: none; }
+.ghost, .iconbtn, .tab, .find, .emoji-grid button, .gifItem, .swatches button, #unmute { box-shadow: none; }
 .ghost { border-color: transparent; }
 .iconbtn { border-radius: 9px; }
 input:not([type=range]) { border-color: transparent; border-radius: 9px; }

@@ -7,8 +7,9 @@ const { testServers, song, yt, sleep, ROOT, PASSWORD } = require('./helpers');
 const start = testServers({ after });
 let s;
 before(async () => { s = await start(); });
+const { ALL, fillPage } = require('../lib/sites/all');
 const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
-const html = read('public/index.html');
+const html = fillPage(read('public/index.html'));
 const SCRIPTS = [...html.matchAll(/<script src="\/js\/([\w-]+\.js)"><\/script>/g)].map(m => m[1]);
 const pageCode = () => SCRIPTS.filter(f => !['early.js', 'theme.js'].includes(f)).map(f => read(`public/js/${f}`)).join('\n');
 
@@ -38,7 +39,7 @@ test('the page has no scripts of its own (so the security policy can block every
   assert.doesNotMatch(html, /<script>/, 'no inline <script>');
   assert.deepEqual(html.match(/ on[a-z]+=/g), null, 'no onclick="…" and the like');
   assert.match(html, /<link rel="stylesheet" href="\/css\/style\.css">/, 'loads css/style.css');
-  assert.ok(html.indexOf('/css/style.css') < html.indexOf('/css/cinema.css') && html.indexOf('/css/cinema.css') < html.indexOf('/css/modern.css') && html.indexOf('/css/modern.css') < html.indexOf('/js/theme.js'), 'then the other themes on top of it, before the script that turns off all but the one picked');
+  assert.ok(html.indexOf('/css/style.css') < html.indexOf('/css/cinema.css') && html.indexOf('/css/cinema.css') < html.indexOf('/css/modern.css') && html.indexOf('/css/modern.css') < html.indexOf('/css/lava.css') && html.indexOf('/css/lava.css') < html.indexOf('/js/theme.js'), 'then the other themes on top of it, before the script that turns off all but the one picked');
   assert.deepEqual([...SCRIPTS].sort(), fs.readdirSync(path.join(ROOT, 'public', 'js')).sort(), 'every file in public/js, and nothing else');
   assert.deepEqual([SCRIPTS[0], SCRIPTS.at(-1)], ['early.js', 'app.js'], 'asking what\'s playing first, app.js (which starts everything) last');
   const app = read('public/js/app.js');
@@ -62,7 +63,7 @@ test('security headers on everything: a strict script policy, no framing, no sni
 });
 
 test('the page\'s scripts, server.js and everything in lib/ have no syntax errors (and the page\'s scripts don\'t declare the same name twice)', () => {
-  const lib = fs.readdirSync(path.join(ROOT, 'lib')).filter(f => f.endsWith('.js')).map(f => 'lib/' + f);
+  const lib = fs.readdirSync(path.join(ROOT, 'lib'), { recursive: true }).filter(f => f.endsWith('.js')).map(f => 'lib/' + f);
   for (const f of [...SCRIPTS.map(x => `public/js/${x}`), 'server.js', ...lib]) assert.doesNotThrow(() => new Function(read(f)), f);
   assert.doesNotThrow(() => new Function(pageCode()), 'they share one scope in the browser, so together they must still make sense');
 });
@@ -93,6 +94,20 @@ test('every element and icon the page\'s scripts use is on the page', () => {
   assert.deepEqual(icons.filter(i => !html.includes(`<symbol id="i-${i}"`)), [], 'icons missing from index.html');
 });
 
+test('every site has a file of its own that says all the page, the README and the search need', () => {
+  const files = fs.readdirSync(path.join(ROOT, 'lib', 'sites')).filter(f => !['all.js', 'ask.js'].includes(f));
+  assert.equal(ALL.length, files.length, 'every file is in the list in all.js');
+  assert.equal(new Set(ALL.map(s => s.key)).size, ALL.length);
+  assert.doesNotMatch(html, /<!-- sites:|undefined/, 'every list on the page is filled');
+  for (const s of ALL) {
+    for (const part of ['key', 'name', 'plays', 'logo']) assert.ok(s[part], `${s.key}: ${part}`);
+    assert.ok(s.key === 'main' || (s.hosts.length && s.links.every(l => l.link && l.reads)), `${s.key}: its links`);
+    assert.ok(html.includes(`<symbol id="i-site-${s.key}"`) && html.includes(`<b>${s.name}</b> ${s.plays}`), `${s.name} is on the page`);
+    assert.equal(html.includes(`data-site="${s.key}"`), !!s.search, `${s.name}: a button if it can be searched`);
+    assert.match(read('README.md'), new RegExp(`\\| \\*\\*(The )?${s.name}\\*\\* \\| ${s.search ? 'Yes' : 'No'} \\|`), `${s.name} is in the README`);
+  }
+});
+
 test('the page never uses the browser\'s own pop-ups (alert, confirm, prompt): problems show in its own notices and boxes, in its colours', () => {
   assert.deepEqual(pageCode().match(/\b(alert|confirm|prompt)\s*\(/g), null);
 });
@@ -102,14 +117,14 @@ test('the page and its files are public; the page, style and scripts are always 
   for (const [url, version, cache] of [['/js/app.js', pageNow, 'max-age=31536000, immutable'], ['/css/style.css', pageNow, 'max-age=31536000, immutable'], ['/js/app.js', 'older', 'no-cache']]) {
     assert.equal((await s.get(`${url}?v=${version}`, { cookie: '' })).headers['cache-control'], cache, 'the page asks for its files by version, so a browser can keep them until they change');
   }
-  for (const [url, type, file] of [['/', /^text\/html/, 'index.html'], ['/css/style.css', /^text\/css/], ['/css/cinema.css', /^text\/css/], ['/css/modern.css', /^text\/css/], ...SCRIPTS.map(f => [`/js/${f}`, /^text\/javascript/]),
+  for (const [url, type, file] of [['/', /^text\/html/, 'index.html'], ['/css/style.css', /^text\/css/], ['/css/cinema.css', /^text\/css/], ['/css/modern.css', /^text\/css/], ['/css/lava.css', /^text\/css/], ...SCRIPTS.map(f => [`/js/${f}`, /^text\/javascript/]),
     ['/manifest.json', /^application\/manifest\+json/], ['/icons/icon-192.png', /^image\/png$/], ['/fonts/inter-latin.woff2', /^font\/woff2$/], ['/fonts/limelight.woff2', /^font\/woff2$/]]) {
     const r = await s.get(url, { cookie: '' });
     assert.equal(r.status, 200, url);
     assert.match(r.headers['content-type'], type, url);
     if (!/^text\//.test(r.headers['content-type'])) continue;
     let plain = fs.readFileSync(path.join(ROOT, 'public', file || url.slice(1)));
-    if (url === '/') plain = Buffer.from(plain.toString().replace(/(\/(?:css|js)\/[\w-]+\.(?:css|js))"/g, `$1?v=${pageNow}"`));
+    if (url === '/') plain = Buffer.from(fillPage(plain.toString()).replace(/(\/(?:css|js)\/[\w-]+\.(?:css|js))"/g, `$1?v=${pageNow}"`));
     assert.equal(r.headers['cache-control'], 'no-cache', url);
     assert.deepEqual([r.body.equals(plain), r.headers['content-encoding']], [true, undefined], url + ': as it is, when compression wasn\'t asked for');
     const br = await s.get(url, { cookie: '', headers: { 'Accept-Encoding': 'gzip, deflate, br' } });

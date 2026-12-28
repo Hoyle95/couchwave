@@ -73,7 +73,8 @@ class Server {
       this.out += `
 ---- starting ----
 `;
-      this.proc = spawn(process.execPath, [...this.nodeArgs, 'server.js'], { cwd: this.dir, env: testEnv({ COUCHWAVE_TIME_SCALE: String(TIME) }, this.env) });
+      this.proc = spawn(process.execPath, ['--require', path.join(__dirname, 'fakes', 'clock.js'), ...this.nodeArgs, 'server.js'], { cwd: this.dir, stdio: ['pipe', 'pipe', 'pipe', 'ipc'],
+        env: testEnv({ COUCHWAVE_TIME_SCALE: String(TIME), COUCHWAVE_CLOCK_AHEAD: String(this.ahead || 0) }, this.env) });
       this.proc.stdout.on('data', d => (this.out += d));
       this.proc.stderr.on('data', d => (this.out += d));
       let gone = false;
@@ -92,6 +93,25 @@ class Server {
   get statePath() { return path.join(this.dir, 'data', 'state.json'); }
   get logFile() { return path.join(this.dir, 'data', 'server.log'); }
   logHas(re, ms = 3000) { return waitFor(() => { try { return re.test(fs.readFileSync(this.logFile, 'utf8')); } catch { return false; } }, ms, `the log to say ${re}`); }
+
+  // ---------- Its clock moves on at once (in its own seconds), with whoever keepOnline keeps here still here; until: moves on until something is true ----------
+  async later(seconds) {
+    const scale = Number(this.env?.COUCHWAVE_TIME_SCALE) || TIME, step = this.here?.size ? 2 : seconds;
+    for (let left = seconds; left > 0; left -= step) {
+      const ms = Math.min(step, left) * 1000 * scale;
+      this.ahead = (this.ahead || 0) + ms;
+      if (!this.proc || this.proc.exitCode !== null || this.proc.signalCode !== null) continue;
+      await new Promise((ok, fail) => {
+        const gone = () => fail(new Error('the server stopped while its clock was moved on'));
+        this.proc.once('exit', gone);
+        this.proc.once('message', () => { this.proc.off('exit', gone); ok(); });
+        this.proc.send(ms);
+      });
+      await Promise.all([...this.here || []].map(n => this.state(n)));
+    }
+  }
+  now() { return Date.now() + (this.ahead || 0); }
+  until(fn, what, step = 1) { return waitFor(async () => (await fn()) || (await this.later(step), false), 20000, what); }
 
   async stop() {
     if (!this.proc || this.proc.exitCode !== null || this.proc.signalCode !== null) return;
@@ -151,7 +171,9 @@ class Server {
     const t = setInterval(check, secs(2));
     t.unref();
     (this.timers ||= []).push(t);
-    return Promise.all(names.map(n => this.state(n))).then(() => () => clearInterval(t));
+    this.here ||= new Set();
+    for (const n of names) this.here.add(n);
+    return Promise.all(names.map(n => this.state(n))).then(() => () => { clearInterval(t); for (const n of names) this.here.delete(n); });
   }
 
   problems() {

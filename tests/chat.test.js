@@ -156,9 +156,9 @@ test('chat has a speed limit: 8 messages in 10 seconds, then a 30-second cooldow
   assert.equal(+r.headers['retry-after'], Math.ceil(secs(30) / 1000), 'a 30-second cooldown');
   assert.match(r.text, /^Slow down: you can chat again in \d+ seconds?$/);
   assert.equal((await s.post('/chat', { text: 'hi' }, { as: 'Cara' })).status, 204, 'others can still chat');
-  await sleep(secs(10) + 200);
+  await s.later(11);
   assert.equal((await s.post('/chat', { text: 'still?' }, { as: 'Bob' })).status, 429, 'still cooling down 10 seconds later');
-  await sleep(secs(20) + 200);
+  await s.later(20);
   await spam();
   r = await s.post('/chat', { text: 'again' }, { as: 'Bob' });
   assert.equal(+r.headers['retry-after'], Math.ceil(secs(60) / 1000), 'a clean slate after it, but twice as long the next time');

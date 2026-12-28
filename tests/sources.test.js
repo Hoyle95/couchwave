@@ -208,7 +208,7 @@ test('another site pushing back: only its songs and searches wait, then one at a
   assert.equal((await s.post('/search', { q: 'x' })).status, 200);
   assert.equal((await s.queued(x => /two$/.test(x.url))).status, 'waiting');
   fs.rmSync(path.join(s.dir, 'soundcloud-pushes-back'));
-  await waitFor(async () => (await s.state()).queue.every(x => x.status === 'ready'), 25000, 'both to come in');
+  await s.until(async () => (await s.state()).queue.every(x => x.status === 'ready'), 'both to come in');
   const normal = async () => (await s.log()).some(l => /back to normal: SoundCloud is answering/.test(l));
   assert.ok(!(await normal()), 'two working isn\'t enough to go back to normal');
   const pause = () => JSON.parse(read(s, 'data/sites.json')).slowed.find(([site]) => site === 'soundcloud')[1].length;
@@ -219,7 +219,7 @@ test('another site pushing back: only its songs and searches wait, then one at a
   assert.equal(pause(), first * 2, 'a longer wait this time');
   fs.rmSync(path.join(s.dir, 'soundcloud-pushes-back'));
   for (const n of ['four', 'five']) await s.post('/add', { url: `https://soundcloud.com/band/${n}` });
-  await waitFor(async () => (await s.state()).queue.every(x => x.status === 'ready'), 40000, 'all to come in');
+  await s.until(async () => (await s.state()).queue.every(x => x.status === 'ready'), 'all to come in');
   assert.ok((await s.log()).some(l => /back to normal: SoundCloud is answering/.test(l)));
 });
 
@@ -231,7 +231,7 @@ test('a bot check while another download is already on its way: that one finishi
   await waitFor(() => s.queued(q => q.url === yt('slow_000001') && q.status === 'ready'), 9000, 'the one already on its way');
   assert.equal((await s.post('/search', { q: 'x' })).status, 503, 'still paused');
   const { until } = JSON.parse(read(s, 'data/sites.json')).slowed.find(([site]) => site === 'main')[1];
-  assert.ok(until > Date.now(), 'and remembered');
+  assert.ok(until > s.now(), 'and remembered');
 });
 
 test('a title with a line break in it is one title', async () => {
@@ -306,13 +306,13 @@ test('interrupted while converting: a restart starts it again; removed halfway i
 });
 
 test('a phone that locks halfway: its file waits and carries on; if everyone\'s places are taken, the one quiet the longest makes room', async () => {
-  const s = await start({ initial: playing, env: { COUCHWAVE_TIME_SCALE: '0.01' } });
+  const s = await start({ initial: playing });
   const people = ['Ann', 'Ben', 'Cat', 'Dan', 'Eve'], body = MEDIA + 'abcdefghij', ids = {};
   for (const as of people) {
     ids[as] = (await s.post('/upload', { name: `${as}.mp4`, size: body.length }, { as })).json.id;
     assert.equal((await s.post(`/upload/part?id=${ids[as]}&at=0`, body.slice(0, 14), { as })).status, 204);
   }
-  await new Promise(r => setTimeout(r, 2500));
+  await s.later(250);
   const rest = as => s.post(`/upload/part?id=${ids[as]}&at=14`, body.slice(14), { as });
   assert.equal((await rest('Eve')).status, 204, 'over four minutes later');
   assert.ok(await s.queued(q => q.title === 'Eve'));
