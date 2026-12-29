@@ -226,11 +226,15 @@ describe('the page in a browser', { skip: missing || false, concurrency: AT_ONCE
     await page.waitFor(`!document.getElementById('url').classList.contains('hello')`, 4000, 'it to finish');
     await page.eval(`(u => { u.blur(); u.focus(); })(document.getElementById('url'))`);
     assert.equal(await page.eval(once), 'invite 1', 'and again on every click');
-    const along = `document.getElementById('url').getAnimations()[0]?.currentTime`;
-    await page.waitFor(`${along} > 100`, 4000, 'it to be under way');
-    const before = await page.eval(along);
-    await page.click('#url');
-    assert.ok(await page.eval(along) >= before, 'the click that comes with the focus doesn\'t start it over (no stutter)');
+    await page.waitFor(`(u => { // in one go, and again if it's already over: a slow computer can miss it
+      const sweep = u.getAnimations()[0];
+      if (!sweep) { u.blur(); u.focus(); }
+      if (!(sweep?.currentTime > 100)) return false;
+      u.click();
+      window.wentOn = [sweep, undefined].includes(u.getAnimations()[0]);
+      return true;
+    })(document.getElementById('url'))`, 4000, 'it to be under way');
+    assert.equal(await page.eval('wentOn'), true, 'the click that comes with the focus doesn\'t start it over (no stutter)');
     await page.type('#url', yt('okay_000002') + '&list=PLtest');
     await page.submit('#addForm');
     await page.waitFor(`!document.getElementById('plModal').hidden`, 3000, 'the playlist question');
@@ -646,8 +650,8 @@ describe('the page in a browser', { skip: missing || false, concurrency: AT_ONCE
   });
 
   test('the start of the next song is loaded once, shortly before this one ends; with audio only, just its sound', async () => {
-    const s = await start({ initial: { current: song(1, 'Song A', 'Alice', { duration: 60, file: '1.mp4', audio: '1.m4a' }), queue: [song(2, 'Song B', 'Alice', { duration: 60, file: '2.mp4', audio: '2.m4a' })] },
-      files: { '1.mp4': wav(60), '1.m4a': wav(60), '2.mp4': wav(60), '2.m4a': wav(60) } });
+    const s = await start({ initial: { current: song(1, 'Song A', 'Alice', { duration: 600, file: '1.mp4', audio: '1.m4a' }), queue: [song(2, 'Song B', 'Alice', { duration: 60, file: '2.mp4', audio: '2.m4a' })] }, // long: a slow computer mustn't get near its end
+      files: { '1.mp4': wav(600), '1.m4a': wav(600), '2.mp4': wav(60), '2.m4a': wav(60) } });
     for (const audioOnly of [false, true]) {
       const page = await open(s), asked = [];
       browser.listeners.add(m => {

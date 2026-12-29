@@ -107,7 +107,13 @@ class Page {
     if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text);
     return r.result.value;
   }
-  waitFor(expression, ms = 5000, what = expression) { return waitFor(() => this.eval(expression).catch(() => false), ms, what); }
+  async waitFor(expression, ms = 5000, what = expression) {
+    try { return await waitFor(() => this.eval(expression).catch(() => false), ms, what); }
+    catch (e) {
+      const said = await this.eval(`JSON.stringify(window.noticed || [...document.querySelectorAll('#notices .notice')].map(n => n.textContent))`).catch(() => 'no answer');
+      throw new Error(`${e.message} (notices on the page: ${said})`);
+    }
+  }
   text(selector) { return this.eval(`document.querySelector(${JSON.stringify(selector)})?.textContent.trim() ?? null`); }
   visible(selector) { return this.eval(`(el => !!el && !el.closest('[hidden]') && el.getClientRects().length > 0)(document.querySelector(${JSON.stringify(selector)}))`); }
   click(selector) {
