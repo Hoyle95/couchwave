@@ -4,7 +4,15 @@ Changes to Couchwave, newest first. "Unreleased" is what's been added since the 
 
 ## Unreleased
 
+### Added
+
+- **The join screen shows your own picture as you type your nickname**: the emoji and colour you last used, on any device. People
+  who haven't joined yet can see it too, but only for a nickname they type, and there's a limit on how many they can try.
+
 ### Changed
+
+- **Logging in on another device keeps your picture.** It used to change to the one last picked on that device. It now only changes
+  if you pick a new one.
 
 - **The Lava lamp theme starts somewhere different each time** you open or refresh the page.
 

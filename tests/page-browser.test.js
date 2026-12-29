@@ -2,7 +2,7 @@
 const { test, describe, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('http'), fs = require('fs'), path = require('path');
-const { testServers, song, yt, waitFor, PASSWORD, AT_ONCE } = require('./helpers');
+const { testServers, song, yt, waitFor, PASSWORD, ownPassword, AT_ONCE } = require('./helpers');
 const { Browser, missing } = require('./browser');
 
 const start = testServers({ after });
@@ -64,6 +64,44 @@ describe('the page in a browser', { skip: missing || false, concurrency: AT_ONCE
     assert.deepEqual(await page.eval(`[...document.querySelectorAll('#users li')].filter(li => /function|native code/.test(li.textContent) || /function/.test(li.querySelector('.avatar').style.background)).length`), 0,
       'a nickname that is also a word built into the browser (toString) still gets an emoji and a colour');
     noErrors(page);
+  });
+
+  test('the join screen shows your saved picture once your nickname is typed; joining keeps it over one this device remembers, unless you pick another there', async () => {
+    const s = await start();
+    await s.state('Matt');
+    await s.post('/face', { face: '🦊' }, { as: 'Matt' });
+    await s.post('/color', { color: '#3b82f6' }, { as: 'Matt' });
+    const page = await open(s);
+    await page.waitFor(`!document.getElementById('join').hidden`, 5000, 'the join screen');
+    await page.eval(`myPick = { face: '🍕', color: '#ef4444' }, previewMe()`);
+    const shown = () => page.eval(`(a => [a.textContent, a.style.background])(document.getElementById('joinAvatar'))`);
+    const FOX = ['🦊', 'rgb(59, 130, 246)'], PIZZA = ['🍕', 'rgb(239, 68, 68)'];
+    const is = async (want, what) => { await page.waitFor(`(a => a.textContent === '${want[0]}' && a.style.background === '${want[1]}')(document.getElementById('joinAvatar'))`, 5000, what); };
+    await page.type('#name', 'Mat');
+    await is(PIZZA, 'this device\'s own pick for a nickname nobody has');
+    await page.type('#name', 'Matt');
+    await is(FOX, 'the saved picture');
+    await page.type('#name', 'Matty');
+    assert.deepEqual(await shown(), PIZZA, 'gone at once for another nickname');
+    await page.type('#name', 'matt');
+    await is(FOX, 'the saved picture, whatever the capitals');
+    await page.type('#ownPw', ownPassword('Matt'));
+    await page.type('#pw', PASSWORD);
+    await page.submit('#joinForm');
+    await page.waitFor(`joined && document.getElementById('meAvatar').textContent === '🦊'`, 5000, 'to be in with the saved picture');
+    const look = async () => (await s.req('POST', '/saved-look', { body: { name: 'Matt' }, cookie: '' })).json;
+    assert.deepEqual(await look(), { face: '🦊', color: '#3b82f6' }, 'not replaced by the one this device remembered');
+    const again = await open(s);
+    await again.waitFor(`!document.getElementById('join').hidden`, 5000, 'the join screen');
+    await again.type('#name', 'Matt');
+    await again.waitFor(`document.getElementById('joinAvatar').textContent === '🦊'`, 5000, 'the saved picture');
+    await again.eval(`setFace('🐸')`);
+    await again.type('#ownPw', ownPassword('Matt'));
+    await again.type('#pw', PASSWORD);
+    await again.submit('#joinForm');
+    await again.waitFor('joined', 5000, 'to be in');
+    assert.deepEqual(await look(), { face: '🐸', color: '#3b82f6' }, 'only what was picked there changes');
+    noErrors(page, again);
   });
 
   test('chat: a message shows for everyone exactly as typed (never as HTML), and the emoji picker adds to what you\'re typing; Activity shares its place, a tab away (remembered), newest at the bottom like the chat, with a dot on Chat for new messages; new lines are added without redrawing the ones already there', async () => {

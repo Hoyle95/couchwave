@@ -1,10 +1,35 @@
 // ---------- Join and leave ----------
 
+const LOOK_WAIT = 120, savedLooks = new Map();
+let savedLook = {}, newPick = {}, lookTimer = null;
+function askLook(name) {
+  if (!savedLooks.has(name)) {
+    const asked = fetch('/saved-look', { method: 'POST', body: JSON.stringify({ name }) })
+      .then(r => (r.ok ? r.json() : null)).catch(() => null)
+      .then(look => { if (!look) savedLooks.delete(name); return look; });
+    savedLooks.set(name, asked);
+  }
+  return savedLooks.get(name);
+}
 function previewMe() {
-  myName = $('name').value.trim();
-  colors = myPick.color ? { [myName]: myPick.color } : {};
-  faces = myPick.face ? { [myName]: myPick.face } : {};
+  const name = $('name').value.trim();
+  if (name !== myName) { savedLook = {}; newPick = {}; }
+  myName = name;
+  paintPreview();
+  clearTimeout(lookTimer);
+  if (name) lookTimer = setTimeout(async () => {
+    const look = await askLook(name);
+    if (joined || !look || name !== myName) return;
+    savedLook = look;
+    paintPreview();
+  }, savedLooks.has(name) ? 0 : LOOK_WAIT);
+}
+function paintPreview() {
+  const { color, face: em } = { ...myPick, ...savedLook, ...newPick };
+  colors = color ? { [myName]: color } : {};
+  faces = em ? { [myName]: em } : {};
   paintMe();
+  if (!$('colorPop').hidden) showMyColour();
 }
 
 function showHostTip(home) {
@@ -28,15 +53,17 @@ async function join(e) {
   e.preventDefault();
   if (joining || !$('joinForm').reportValidity() || !$('pw').reportValidity()) return;
   joining = true;
-  const r = await fetch('/login', { method: 'POST', body: JSON.stringify({ password: $('pw').value, name: $('name').value.trim(), own: $('ownPw').value }) }).catch(() => null).finally(() => { joining = false; });
+  const name = $('name').value.trim(), saved = askLook(name);
+  const r = await fetch('/login', { method: 'POST', body: JSON.stringify({ password: $('pw').value, name, own: $('ownPw').value }) }).catch(() => null).finally(() => { joining = false; });
   if (!r || !r.ok) {
     $('err').textContent = !r ? "Can't reach the server"
       : (await r.text().catch(() => '')) || (r.status === 429 ? 'Too many wrong tries, wait a few minutes' : 'Wrong password');
     return;
   }
+  const kept = await saved, pick = part => newPick[part] || (kept && !kept[part] && myPick[part]);
   await Promise.all([
-    myPick.face && post('/face', { face: myPick.face, quiet: true }),
-    myPick.color && post('/color', { color: myPick.color, quiet: true }),
+    pick('face') && post('/face', { face: pick('face'), quiet: true }),
+    pick('color') && post('/color', { color: pick('color'), quiet: true }),
   ]);
   $('join').hidden = true;
   enter();
@@ -155,7 +182,7 @@ function paintMe() {
   for (const b of $('facePick').querySelectorAll('button')) b.classList.toggle('on', b.dataset.e === f);
 }
 function setFace(em) {
-  faces[myName] = myPick.face = em;
+  faces[myName] = myPick.face = newPick.face = em;
   showLook();
 }
 function showLook() {
@@ -165,7 +192,7 @@ function showLook() {
 }
 const myHex = () => own(colors, myName)
   || toHex(getComputedStyle($('meAvatar')).backgroundColor.match(/\d+/g).slice(0, 3).map(Number));
-const showMyColour = colourPicker($('myColour'), { get: myHex, set: hex => { colors[myName] = myPick.color = hex; showLook(); } });
+const showMyColour = colourPicker($('myColour'), { get: myHex, set: hex => { colors[myName] = myPick.color = newPick.color = hex; showLook(); } });
 
 // ---------- Saving the look once the picker closes ----------
 let lookSent = {};

@@ -45,6 +45,21 @@ test('joining: the room password, then a new nickname claims it with its own pas
   assert.deepEqual([s.saved().accounts.alice.name, /^[0-9a-f]{64}$/.test(s.saved().accounts.alice.hash)], ['Alice', true]);
 });
 
+test('the join screen can ask for the picture saved for a nickname: only that, only for accounts, and not too often', async () => {
+  const s = await start();
+  const auth = await s.cookie('Matt');
+  const ask = (name, ip) => s.req('POST', '/saved-look', { body: { name }, cookie: '', headers: ip ? { 'X-Forwarded-For': ip } : {} });
+  assert.deepEqual((await ask('Matt')).json, {}, 'nothing picked yet');
+  await s.req('POST', '/face', { body: { face: '🦊' }, cookie: auth });
+  await s.req('POST', '/color', { body: { color: '#3b82f6' }, cookie: auth });
+  for (const name of ['Matt', ' matt ', 'MATT']) assert.deepEqual((await ask(name)).json, { face: '🦊', color: '#3b82f6' }, name);
+  for (const name of ['Mat', 'Matty', '', 'DJ', 'toString', '__proto__', null]) assert.deepEqual((await ask(name)).json, {}, String(name));
+  const codes = [];
+  for (let i = 0; i < 61; i++) codes.push((await ask('Guess' + i, '203.0.113.9')).status);
+  assert.deepEqual([codes.filter(c => c === 200).length, codes.at(-1)], [60, 429], '60 a minute each');
+  assert.equal((await ask('Matt', '203.0.113.10')).status, 200, 'others carry on');
+});
+
 test('a taken nickname needs its own password; capitals don\'t matter', async () => {
   const s = await start();
   await join(s, { password: PASSWORD, name: 'Alice', own: 'secret1' });

@@ -60,8 +60,8 @@
   free key.
 - **Who's online**, and an **Activity** tab: who added, removed or skipped songs, paused, joined or left, with a sound
   for comings and goings (its own volume and mute).
-- **Your own nickname**, with its own password, emoji and colour. Use it on as many devices as you like; logging out
-  only logs out that one. A login lasts a year from when you last used it.
+- **Your own nickname**, with its own password, emoji and colour. The join screen shows your picture as soon as you've typed
+  your nickname. Use it on as many devices as you like; logging out only logs out that one. A login lasts a year from when you last used it.
 - **No impostors or floods**: wrong passwords are limited, a new nickname can't look like one that's taken (like
   "Alice" in Cyrillic letters), and everything has a speed limit (30 songs a minute each and 10 searches of each site, for example).
 
