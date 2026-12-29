@@ -20,7 +20,7 @@ void main() {
   c += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - .5) / 160.;
   gl_FragColor = vec4(c, 1.);
 }`;
-const lava = { canvas: null, gl: null, at: {}, last: 0, frame: 0 };
+const lava = { canvas: null, gl: null, at: {}, last: 0, frame: 0, start: Math.random() * 10000 };
 const stillPicture = matchMedia('(prefers-reduced-motion: reduce)');
 
 function startLava() {
@@ -58,7 +58,7 @@ function setUpLava() {
 }
 
 function lavaPicture(now) {
-  const { gl, at, canvas } = lava, width = Math.max(1, innerWidth >> 1), height = Math.max(1, innerHeight >> 1), t = now / 1000, wide = width / height;
+  const { gl, at, canvas } = lava, width = Math.max(1, innerWidth >> 1), height = Math.max(1, innerHeight >> 1), t = now / 1000 + lava.start, wide = width / height;
   if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
   gl.viewport(0, 0, width, height);
   const blobs = Array.from({ length: 10 }, (_, i) => {

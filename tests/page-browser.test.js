@@ -1206,8 +1206,10 @@ describe('the page in a browser', { skip: missing || false, concurrency: AT_ONCE
       await page.waitFor(`(lavaPicture(performance.now()), lava.canvas.toDataURL()) !== ${JSON.stringify(first)}`, 5000, 'the lava to move');
     }
     assert.equal((await s.state()).colors.Alice, undefined, 'not mixed up with your own colour');
+    const began = await page.eval('lava.start');
     await page.goto(url);
     assert.deepEqual([await page.eval('document.documentElement.dataset.look'), await colour('lava')], ['lava', '#22c55e'], 'remembered');
+    assert.notEqual(await page.eval('lava.start'), began, 'it starts somewhere different each time');
     await page.eval(`localStorage.setItem('lava', 'red;x'), 0`);
     await page.goto(url);
     assert.equal(await colour('lava'), '#ff4d2e', 'anything odd saved there: back to the usual colour');

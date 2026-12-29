@@ -4,7 +4,9 @@ Changes to Couchwave, newest first. "Unreleased" is what's been added since the 
 
 ## Unreleased
 
-Nothing yet.
+### Changed
+
+- **The Lava lamp theme starts somewhere different each time** you open or refresh the page.
 
 ## v0.9.0 beta (2026-12-28)
 
