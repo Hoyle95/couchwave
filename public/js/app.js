@@ -269,7 +269,7 @@ setInterval(() => { stillLive(); if (!live() || Date.now() - lastPoll > CHECK_EV
 
 // ---------- Buttons and forms ----------
 const ACTIONS = {
-  add, showAddHelp, pickFile, cancelUpload, join, logout, sendChat, skip, toggleAudioOnly, toggleChat, toggleChatMute, toggleColorPop, toggleEmoji, toggleGifs,
+  add, showAddHelp, pickFile, cancelUpload, join, logout, sendChat, skip, toggleAudioOnly, toggleChat, toggleChatMute, toggleColorPop, toggleEmoji, toggleGifs, toggleLavaChange,
   toggleFs, toggleMute, togglePause, toggleReactPop, toggleThemePop, volumeBtn, pickLook, pickMode, unmute, showChatTab, showLogTab,
   togglePw: (e, el) => togglePw(el),
   copyNow: (e, el) => copyLink(nowUrl, el),

@@ -1164,6 +1164,47 @@ describe('the page in a browser', { skip: missing || false, concurrency: AT_ONCE
     noErrors(...tabs);
   });
 
+  test('full screen: dragging the chat\'s side changes its width, within limits; it is remembered, a double-click puts it back, and it is gone when the chat is underneath', async () => {
+    const s = await start();
+    const page = await open(s, 'Alice');
+    const mouse = (type, x, clickCount = 1) => page.send('Input.dispatchMouseEvent', { type, x, y: 300, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount });
+    const wide = () => page.eval(`document.querySelector('aside').offsetWidth`), edge = () => page.eval(`document.querySelector('aside').getBoundingClientRect().left`);
+    const drag = async by => { const x = await edge(); await mouse('mousePressed', x); await mouse('mouseMoved', x + by / 2); await mouse('mouseMoved', x + by); await mouse('mouseReleased', x + by); };
+    const size = (width, height) => page.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+    await size(1280, 720);
+    assert.equal(await page.visible('#chatGrip'), false, 'only in full screen');
+    await page.eval(`document.body.classList.add('fs'), 0`);
+    const usual = await wide();
+    await drag(-150);
+    assert.equal(await wide(), usual + 150, 'wider');
+    await page.eval('location.reload(), 0');
+    await page.waitFor(`document.readyState === 'complete' && typeof joined !== 'undefined' && joined`, 8000, 'the page again');
+    await page.eval(`document.body.classList.add('fs'), 0`);
+    assert.equal(await wide(), usual + 150, 'remembered');
+    await drag(-900);
+    assert.equal(await wide(), 768, 'at most 60% of the screen');
+    await size(1000, 700);
+    assert.equal(await wide(), 600, 'also on a smaller screen');
+    await drag(900);
+    assert.equal(await wide(), 280, 'at least enough to read');
+    for (const look of ['modern', 'cinema', 'lava', 'legacy']) {
+      const over = await page.eval(`setLook('${look}'), document.fonts.ready.then(() => [document.documentElement.scrollWidth - innerWidth, document.querySelector('.chat-card').scrollWidth - document.querySelector('.chat-card').clientWidth, parseInt(getComputedStyle(document.querySelector('aside > .card')).paddingLeft)])`);
+      assert.deepEqual(over, [0, 0, 14], `${look}: everything fits at its narrowest`);
+    }
+    await page.eval(`setLook('modern'), 0`);
+    await size(1280, 720);
+    const x = await edge();
+    for (const n of [1, 2]) { await mouse('mousePressed', x, n); await mouse('mouseReleased', x, n); }
+    assert.equal(await wide(), usual, 'a double-click puts it back');
+    await page.eval(`$('chatGrip').focus(), $('chatGrip').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft' })), 0`);
+    assert.equal(await wide(), usual + 24, 'the arrow keys work too');
+    if (process.env.SHOTS) { await page.eval(`$('chatGrip').classList.add('dragging'), 0`); await new Promise(r => setTimeout(r, 300)); fs.writeFileSync(`${process.env.SHOTS}/grip.png`, Buffer.from((await page.send('Page.captureScreenshot', { format: 'png' })).data, 'base64')); }
+    await size(500, 900);
+    assert.equal(await page.visible('#chatGrip'), false, 'nothing to drag with the chat under the video');
+    assert.equal(await wide(), 500);
+    noErrors(page);
+  });
+
   test('the player: a song this browser can\'t load is tried again 3 times, not on every update; out of full screen, nothing checks whether to hide the controls', async () => {
     const s = await start({ initial: { current: song(1, 'Broken audio', 'Zed', { duration: 100000 }) } });
     const page = await open(s, 'Alice');
@@ -1252,6 +1293,24 @@ describe('the page in a browser', { skip: missing || false, concurrency: AT_ONCE
     await page.goto(url);
     assert.deepEqual([await page.eval('document.documentElement.dataset.look'), await colour('lava')], ['lava', '#22c55e'], 'remembered');
     assert.notEqual(await page.eval('lava.start'), began, 'it starts somewhere different each time');
+    const hue = () => page.eval(`rgbToHsv(...hexToRgb(document.documentElement.style.getPropertyValue('--lava'))).h`), pressed = () => page.eval(`$('lavaChange').getAttribute('aria-pressed')`);
+    const start1 = await hue();
+    assert.equal(await pressed(), 'false', 'the colour stays put unless asked');
+    await page.eval(`$('lavaChange').click()`);
+    assert.equal(await pressed(), 'true');
+    assert.ok(Math.abs(await hue() - start1) < 3, 'it starts from the colour picked');
+    await page.waitFor(`document.documentElement.style.getPropertyValue('--lava') !== '#22c55e'`, 5000, 'the colour to change by itself');
+    await page.eval(`localStorage.setItem('lavaSince', Date.now() - 90000), location.reload(), 0`);
+    await page.waitFor(`document.readyState === 'complete' && typeof lavaSince !== 'undefined' && typeof showLavaColour !== 'undefined' && Date.now() - lavaSince > 85000`, 8000, 'the page again');
+    const turned = await hue();
+    assert.ok(Math.abs(turned - start1 - 90) < 12, `a quarter of the way round after 90 seconds, also after a refresh (${start1} to ${turned})`);
+    await page.eval(`$('lavaChange').click()`);
+    const kept = await colour('lava');
+    await new Promise(r => setTimeout(r, 1500));
+    assert.deepEqual([await pressed(), await colour('lava'), await page.eval(`localStorage.getItem('lava')`)], ['false', kept, kept], 'turned off, it keeps the colour it was on');
+    await page.eval(`pickLava('#808080', true), 0`);
+    assert.ok(await page.eval(`rgbToHsv(...hexToRgb(lavaNow())).s >= 0.55`), 'from grey, there is a colour to see');
+    await page.eval(`pickLava('#22c55e', false), 0`);
     await page.eval(`localStorage.setItem('lava', 'red;x'), 0`);
     await page.goto(url);
     assert.equal(await colour('lava'), '#ff4d2e', 'anything odd saved there: back to the usual colour');

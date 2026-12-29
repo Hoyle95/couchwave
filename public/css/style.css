@@ -107,7 +107,7 @@ header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify
 .picks { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .looks { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .pick { padding: 10px; }
-.pick[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.pick[aria-pressed="true"], #lavaChange[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .pickLook { flex-direction: column; gap: 0; padding: 0; overflow: hidden; }
 .pickLook span { padding: 8px 2px; font-size: 13px; white-space: nowrap; }
 #lavaPick, .colourPick { display: flex; flex-direction: column; gap: 12px; }
@@ -368,7 +368,7 @@ aside { display: flex; flex-direction: column; min-height: 0; }
 body.fs .fsOnly { display: inline-grid !important; place-items: center; }
 body.fs header, body.fs .rest, body.fs #addForm, body.fs footer { display: none; }
 body.fs .wrap { max-width: none; height: 100vh; height: 100dvh; padding: 0; display: flex; flex-direction: column; }
-body.fs .layout { flex: 1; min-height: 0; grid-template-columns: minmax(0, 1fr) clamp(280px, 24vw, 480px); grid-template-rows: minmax(0, 1fr); gap: 0; }
+body.fs .layout { flex: 1; min-height: 0; grid-template-columns: minmax(0, 1fr) clamp(280px, var(--chat-wide, clamp(280px, 24vw, 480px)), 60vw); grid-template-rows: minmax(0, 1fr); gap: 0; }
 body.fs.chatHidden .layout { grid-template-columns: minmax(0, 1fr); }
 body.fs.chatHidden aside { display: none; }
 body.fs main, body.fs aside { min-height: 0; }
@@ -384,11 +384,18 @@ body.fs .now .ghost:hover, body.fs .controls .ghost:hover { border-color: #fff8;
 body.fs .controls .iconbtn:hover { background: #fff2; }
 body.fs.uiAway .now, body.fs.uiAway .controls { opacity: 0; pointer-events: none; }
 body.fs.uiAway main { cursor: none; }
-body.fs aside { background: var(--surface); border-left: 1px solid var(--border); }
+body.fs aside { position: relative; background: var(--surface); border-left: 1px solid var(--border); }
+#chatGrip { display: none; }
+body.fs #chatGrip { display: block; position: absolute; z-index: 6; top: 0; bottom: 0; left: -6px; width: 11px; cursor: ew-resize; touch-action: none; outline: none; }
+#chatGrip::after { content: ''; position: absolute; top: 0; bottom: 0; left: 4px; width: 3px; background: var(--accent); opacity: 0; transition: opacity .15s; }
+#chatGrip:hover::after, #chatGrip:focus-visible::after, #chatGrip.dragging::after { opacity: 1; }
+@media (pointer: coarse) { body.fs #chatGrip { left: -12px; width: 24px; } #chatGrip::after { left: 10px; } }
 body.fs aside > .card { margin: 0; border: 0; border-radius: 0; box-shadow: none; background: transparent; }
 body.fs aside > .card:first-child { padding: 10px 14px; flex: none; max-height: 96px; overflow-y: auto; border-bottom: 1px solid var(--border); }
 body.fs aside > .card:first-child h3 { margin-bottom: 8px; }
 body.fs .chat-card { padding: 12px 14px; }
+body.fs .chatSound { min-width: 0; }
+body.fs #chatVol { flex: 0 1 72px; min-width: 20px; }
 body.fs #chat, body.fs #log { flex: 1 1 0; height: auto; }
 #chatBtn { position: relative; }
 #chatBtn.unread::after { content: ''; position: absolute; top: 3px; right: 3px; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); }
@@ -402,6 +409,7 @@ body.fs #chat, body.fs #log { flex: 1 1 0; height: auto; }
   body.fs .now { padding: 10px 12px 0; }
   body.fs .controls { padding: 8px 12px 12px; }
   body.fs .now .ghost, body.fs .controls .ghost { background: var(--surface2); border-color: var(--border); color: var(--fg); }
+  body.fs #chatGrip { display: none; }
   body.fs aside { border-left: 0; border-top: 1px solid var(--border); }
   body.fs.uiAway main { cursor: auto; }
 }

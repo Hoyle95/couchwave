@@ -1,10 +1,27 @@
 // ---------- The Lava lamp theme's colour ----------
-const lavaHex = () => document.documentElement.style.getPropertyValue('--lava').trim();
-const showLavaColour = colourPicker($('lavaColour'), { get: lavaHex, set: hex => {
-  setLava(hex);
-  try { localStorage.setItem('lava', hex); } catch {}
+function pickLava(hex, changing) {
+  lavaPicked = hex;
+  lavaSince = changing ? Date.now() : 0;
+  try {
+    localStorage.setItem('lava', hex);
+    if (lavaSince) localStorage.setItem('lavaSince', lavaSince); else localStorage.removeItem('lavaSince');
+  } catch {}
+  setLava(lavaNow());
+  $('lavaChange').setAttribute('aria-pressed', !!lavaSince);
   showTheme();
-} });
+}
+const showLavaColour = colourPicker($('lavaColour'), { get: lavaNow, set: hex => pickLava(hex, !!lavaSince) });
+function toggleLavaChange() {
+  pickLava(lavaNow(), !lavaSince);
+  showLavaColour();
+}
+$('lavaChange').setAttribute('aria-pressed', !!lavaSince);
+setInterval(() => {
+  if (!lavaSince || document.hidden || document.documentElement.dataset.look !== 'lava') return;
+  setLava(lavaNow());
+  $('themeColor').content = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
+  if (stillPicture.matches) drawLava();
+}, 1000);
 
 // ---------- The lava: blobs that rise and sink, drawn by the graphics card at half size, 30 times a second ----------
 const LAVA_DRAW = `precision highp float;

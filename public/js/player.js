@@ -491,6 +491,43 @@ function toggleChat() {
 }
 drawChatHidden();
 
+// ---------- Full screen: drag the side of the chat to make it wider or narrower ----------
+const chatGrip = $('chatGrip'), chatSide = chatGrip.parentElement;
+let chatWide = 0, gripAt = null;
+try { chatWide = Number(localStorage.getItem('fsChatWidth')) || 0; } catch {}
+function drawChatWide() {
+  const { style } = document.documentElement;
+  if (chatWide) style.setProperty('--chat-wide', `${chatWide}px`); else style.removeProperty('--chat-wide');
+}
+function setChatWide(px) {
+  chatWide = px && Math.round(Math.max(280, Math.min(innerWidth * 0.6, px)));
+  drawChatWide();
+}
+function keepChatWide() { try { if (chatWide) localStorage.setItem('fsChatWidth', chatWide); else localStorage.removeItem('fsChatWidth'); } catch {} }
+chatGrip.onpointerdown = e => {
+  if (e.button) return;
+  e.preventDefault();
+  chatGrip.setPointerCapture(e.pointerId);
+  gripAt = { x: e.clientX, wide: chatSide.offsetWidth };
+  chatGrip.classList.add('dragging');
+};
+chatGrip.onpointermove = e => { if (gripAt && e.clientX !== gripAt.x) setChatWide(gripAt.wide + gripAt.x - e.clientX); };
+chatGrip.onlostpointercapture = () => {
+  if (!gripAt) return;
+  gripAt = null;
+  chatGrip.classList.remove('dragging');
+  keepChatWide();
+};
+chatGrip.ondblclick = () => { setChatWide(0); keepChatWide(); };
+chatGrip.onkeydown = e => {
+  const step = { ArrowLeft: 24, ArrowRight: -24 }[e.key];
+  if (!step) return;
+  e.preventDefault();
+  setChatWide(chatSide.offsetWidth + step);
+  keepChatWide();
+};
+drawChatWide();
+
 let uiTimer = null;
 function showUi() {
   document.body.classList.remove('uiAway');

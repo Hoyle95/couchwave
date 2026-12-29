@@ -8,12 +8,15 @@ Changes to Couchwave, newest first. "Unreleased" is what's been added since the 
 
 - **The join screen shows your own picture as you type your nickname**: the emoji and colour you last used, on any device. People
   who haven't joined yet can see it too, but only for a nickname they type, and there's a limit on how many they can try.
+- **Make the chat wider or narrower in full screen**: drag its left side. Double-click there to put it back. Each browser remembers
+  its own width.
+- **The Lava lamp theme can slowly change colour**: turn it on in the theme menu. It goes through every colour in about 6 minutes, and
+  turning it off keeps the colour it's on.
 
 ### Changed
 
 - **Logging in on another device keeps your picture.** It used to change to the one last picked on that device. It now only changes
   if you pick a new one.
-
 - **The Lava lamp theme starts somewhere different each time** you open or refresh the page.
 
 ## v0.9.0 beta (2026-12-28)
