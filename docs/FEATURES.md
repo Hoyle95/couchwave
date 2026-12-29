@@ -171,5 +171,4 @@ The DJ:
 | `Dockerfile`, `docker-entrypoint.sh` | The Docker image, running as the `node` user with its settings in `data/`. |
 | `tests/` | The tests, with stand-ins for yt-dlp, ffmpeg and ffprobe in `tests/fakes/` and a headless browser in `tests/browser.js`. |
 
-How the code fits together, the rules for changing it, and how to run the tests are in [CLAUDE.md](../CLAUDE.md). How to
-release is in [release.md](../.claude/commands/release.md).
+To run the tests: `node --test`. They need no internet, and never touch a real install.

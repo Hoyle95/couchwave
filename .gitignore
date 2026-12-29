@@ -11,8 +11,7 @@ node_modules/
 .env
 .vscode/
 .idea/
-# Claude Code: personal settings stay local; the shared commands (like /release) are in the repo
-.claude/*
-!.claude/commands/
+.claude/
+CLAUDE.md
 Thumbs.db
 .DS_Store

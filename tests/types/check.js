@@ -1,4 +1,4 @@
-// ---------- Looks for misspelt names and wrong kinds of value in lib/, and misspelt names in the page's scripts, with TypeScript, on a copy: see CLAUDE.md ----------
+// ---------- Looks for misspelt names and wrong kinds of value in lib/, and misspelt names in the page's scripts, with TypeScript, on a copy ----------
 const fs = require('fs'), os = require('os'), path = require('path');
 const { spawnSync } = require('child_process');
 
