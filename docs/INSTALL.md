@@ -9,7 +9,7 @@ Couchwave needs **Node.js 22.13 or newer**, **yt-dlp** and **ffmpeg**. The one-l
 - **Look after it**: [updating](#updating), [your data](#your-data), [troubleshooting](#troubleshooting)
 
 > [!TIP]
-> **Run it at home**, on a spare PC, a Raspberry Pi or a NAS. video sites' bot checks often block rented servers
+> **Run it at home**, on a spare PC, a Raspberry Pi or a NAS. Video sites' bot checks often block rented servers
 > and cloud hosts, but rarely a home connection. A rented server can work, but expect to need
 > [`videoCookies`](#videocookies).
 
@@ -55,7 +55,8 @@ PowerShell, put `$env:COUCHWAVE_PORT = 3001` before the line; on Linux, end the 
 - **Windows**: double-click `stop.cmd` in the Couchwave folder. In an administrator PowerShell, run
   `Unregister-ScheduledTask Couchwave` and `Remove-NetFirewallRule -DisplayName Couchwave`. Then delete the folder.
 - **Linux**: `sudo systemctl disable --now couchwave`, `sudo rm /etc/systemd/system/couchwave.service`, then
-  `rm -r ~/couchwave`.
+  `rm -r ~/couchwave`. If ufw is on, also remove its three rules for
+  Couchwave's port: `sudo ufw status numbered` lists them, and `sudo ufw delete <number>` removes one.
 
 ## Windows
 
@@ -191,7 +192,7 @@ Only for when the bot check keeps stopping downloads, or a video needs a signed-
 - **or a browser on this computer**: `"firefox"`, `"chrome"`, `"edge"`, `"brave"`, `"opera"`, `"vivaldi"`,
   `"whale"`, `"chromium"` or `"safari"`. On Windows, Chrome and Edge usually can't be read: use Firefox or a file.
 
-It's only used for the site that searches read, never for the others. Its old name, `youtubeCookies`, still works.
+It's only used for the site that's searched unless you pick another, never for the rest. Its old name, `youtubeCookies`, still works.
 
 **Use a spare account.** The site can block an account it thinks is a bot, and everyone in the room can play
 anything it can see, like a private video shared with it. Only its own lists (Watch Later, likes, history,
@@ -223,19 +224,23 @@ A GIF button beside the chat's emoji, with GIFs from [KLIPY](https://klipy.com).
 
 ## Your data
 
-Everything is in `data/`. The queue, chat, history, accounts (passwords are hashed) and logins are in one file there,
-`couchwave.db` (with a `-wal` and `-shm` file beside it while Couchwave runs). Downloads and the log are there too.
-**To back up, stop Couchwave, then copy `data/` and `config.json`.** Or use a daily backup, which needs no stopping. To wipe the chat, Activity or history, see `--clear` in the
-[server commands](FEATURES.md#server-commands).
+Everything is in `data/`, with downloads and the log. The queue, chat, history, accounts (passwords are hashed) and logins
+are in one file there, `couchwave.db` (with a `-wal` and `-shm` file beside it while Couchwave runs).
 
-**Daily backups** go into `data/backups/`, and the last 7 days are kept: the accounts, logins, queue, chat, history
-and `config.json`. Songs aren't in them: queued ones download again. To go back to one, stop Couchwave, copy that day's `config.json` into the Couchwave folder and the rest into
-`data/`, and start it. If `couchwave.db` is ever damaged, Couchwave goes back to the newest backup by itself.
+**To back up everything**, stop Couchwave, then copy `data/` and `config.json`. To wipe the chat, Activity or history, see
+`--clear` in the [server commands](FEATURES.md#server-commands).
 
-**Coming from v0.8.0 or older**, everything moves into `couchwave.db` by itself the first time it starts. The files from before
-(`state.json`, `accounts.json` and so on) stay where they are for a day, then go into `data/backups/before-the-database/`.
-**To go back to an older version after that**, stop Couchwave and copy them back into `data/` first. That puts everything back to how it was
-when it moved. Delete that folder once you're happy.
+**Daily backups** are made by themselves in `data/backups/`, and the last 7 days are kept. Each has `couchwave.db` and
+`config.json`, but no songs: queued ones download again.
+
+- **To go back to one**, stop Couchwave, copy that day's `couchwave.db` into `data/` and its `config.json` into the
+  Couchwave folder (in Docker, both go in `couchwave-data`), and start it.
+- **If `couchwave.db` is ever damaged**, Couchwave goes back to the newest backup by itself.
+
+**Coming from v0.8.0 or older**, everything moves into `couchwave.db` the first time it starts. The old files
+(`state.json`, `accounts.json` and so on) stay in `data/` for a day, then go into `data/backups/before-the-database/`. Delete
+that folder once you're happy. To go back to an older version instead, stop Couchwave and copy them back into `data/`
+first: everything is then as it was when it moved.
 
 On Linux and Mac, only the user running Couchwave can read these files, so back them up as that user (or with
 `sudo`). Docker leaves them as they are.
@@ -326,8 +331,9 @@ To log someone out, reset a forgotten password or delete an account, see the
 
 ## Updating
 
-Activity says when a newer Couchwave is out, and the [changelog](../CHANGELOG.md) says what changed. Updating never
-touches `config.json` or `data/`, and open pages load the new version by themselves.
+Activity says when a newer Couchwave is out, and the [changelog](../CHANGELOG.md) says what changed. Updating keeps
+your settings and data, and open pages load the new version by themselves. From v0.8.0 or older, check `node --version`
+first: Couchwave now needs 22.13 or newer.
 
 **Easiest**: double-click `update.cmd` (Windows), or run `node server.js --update` in the Couchwave folder. It asks
 first (`--update --yes` skips that), then:

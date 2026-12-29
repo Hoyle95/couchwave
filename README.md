@@ -2,18 +2,17 @@
 
 <h1 align="center">Couchwave</h1>
 
-<p align="center"><b>Watch videos together with your friends, from your own computer.</b></p>
+<p align="center"><b>Watch videos together with friends, self-hosted, in your browser.</b></p>
 
-A watch party you host yourself. Search and pick, paste a link, or upload a video of your own, and it joins a shared queue where
-everyone takes turns.
+Search, paste a link, or upload a video of your own, and it joins a shared queue where everyone takes turns.
 
 - **In sync on every screen**, laptop or phone, with chat, GIFs, emoji reactions and votes to skip.
 - **A DJ** keeps the music going with more from YouTube when the queue runs dry, and every song plays at an even volume.
 - **Everyone has their own nickname**, with its own password.
 - **Looks after itself**: updates yt-dlp, retries stuck downloads, won't fill your disk, and says when there's a new version.
-- **Small and yours**: just Node.js, yt-dlp and ffmpeg. No database, no npm packages, no accounts anywhere else.
+- **Small and yours**: just Node.js, yt-dlp and ffmpeg. Nothing else to set up, no npm packages, no accounts anywhere else.
 
-![Couchwave in a browser: the search bar, a video playing with emoji reactions floating over it and a skip vote in progress, four friends online and the chat with GIFs on the right (with Activity a tab away), and below the video the queue, each song with its picture, length and channel](docs/screenshot.webp)
+![Couchwave in a browser: the search bar with its upload and info buttons, a video playing with emoji reactions floating over it and a skip vote in progress, four friends online and the chat with GIFs on the right (with Activity a tab away), and below the video the queue, each song with its picture, length, channel and site](docs/screenshot.webp)
 
 <p align="center">
   <b><a href="docs/INSTALL.md">Setup guide</a></b>
@@ -83,9 +82,8 @@ Also:
 - Screenshots: [Big Buck Bunny](https://peach.blender.org/) and other
   [Blender open movies](https://studio.blender.org/films/), © Blender Foundation, CC BY.
 - Fonts: [Inter](https://rsms.me/inter/), and [Limelight](https://fonts.google.com/specimen/Limelight) in the Cinema
-  theme, both under the SIL Open Font License (`OFL.txt` and `OFL-Limelight.txt` in `public/fonts/`). They're
-  included, so nothing loads from Google.
-- Site logos: [Simple Icons](https://simpleicons.org/), CC0. They belong to their owners, and only show where a song is from or where a search looks.
+  theme, both under the SIL Open Font License (in `public/fonts/`). They're included, so nothing loads from Google.
+- Site logos: [Simple Icons](https://simpleicons.org/), CC0. They belong to their owners.
 
 ## Licence
 

@@ -14,22 +14,21 @@
   you pick), SoundCloud, Dailymotion or the Internet Archive. SoundCloud's 30-second previews are left out.
   Playlists can go in whole (up to 100 songs) or as just the one song.
 - **Links from other sites**: Dailymotion, Twitch clips and past streams, Streamable, SoundCloud, Bandcamp tracks and the
-  Internet Archive, one at a time. Sound on its own plays with a black picture.
-- **What you can add**: the info button beside the search box lists the sites and kinds of link that work.
+  Internet Archive, one at a time. The info button beside the search box lists what works. Sound on its own plays with a
+  black picture.
 - **Files from your own device**: the button beside the search box adds a video or sound file, up to 2 GB
   (a [setting](INSTALL.md#settings)) and 10 waiting per person. Couchwave converts what browsers can't play, which
   can take a while on a small computer, removes details like where it was filmed, and deletes the file once it has played.
   If the connection drops or a phone locks while a file is being sent, it carries on afterwards, for up to 15 minutes.
 - **People take turns**, so one big playlist doesn't hold everyone else up. The queue holds up to 500 songs, 300 of them from one person.
-- **What's coming up**: each song's picture, length, channel and rough start time, and when the queue ends.
+- **What's coming up**: each song's picture, length, channel, site and rough start time, how far its download is, and when the
+  queue ends.
 - **What can't go in**: songs already queued or playing, livestreams and premieres, and links to someone's own lists
   (Watch Later, liked videos, history). A song played from your Watch Later goes in on its own.
 - **Votes**: skipping a song or removing someone else's takes a vote among the people online. Your own go straight
   away. How many votes it takes is a [setting](INSTALL.md#settings).
 - **Undo**: put back one of your own songs from Activity within 10 minutes. Songs voted out stay out.
-- **History** of the last 100 songs: who asked and when, a copy link, and a + to queue it again.
-- **Where each song is from**, with the site's logo, in the queue and the history.
-- **How far each download is**, as a percentage, also while a file is being converted.
+- **History** of the last 100 songs: who asked and when, which site, a copy link, and a + to queue it again.
 - **Failed downloads** say why (unavailable, private, age-restricted, members only…) and have a retry button. The site's
   hiccups and stalled downloads are retried by themselves. If a site pushes back (a bot check or rate limit),
   its downloads and searches pause for everyone, the queue shows when each song tries again, and other sites carry on. Afterwards its songs
@@ -38,7 +37,7 @@
   a minute and 300 an hour, and downloads start a couple of seconds apart. After 200 downloads from one site in an hour,
   only the next two songs in the queue download (300 at the very most) until it's had a rest. A restart doesn't reset this, but it
   shortens a site's pause to a minute, for when you've just turned off a VPN.
-- **A DJ** that keeps the music going with songs like yours (see [below](#chat-commands-and-the-dj)).
+- **[A DJ](#chat-commands-and-the-dj)** that keeps the music going with songs like yours.
 
 **Watching**
 
@@ -160,9 +159,10 @@ The DJ:
 | `lib/update.js` | `--update`: download, checksum, trial run, putting files in place, and going back. |
 | `lib/common.js`, `lib/tools.js` | Shared basics (folders, safe saving, times, video links), and running yt-dlp, ffmpeg and ffprobe. |
 | `lib/dj.js` | The DJ. It only uses what `lib/start.js` hands it. |
-| `public/` | What browsers load: `index.html`, `css/style.css` (the Legacy theme) `css/cinema.css` and `css/modern.css` (each on top of it), and `css/lava.css` (on top of Modern), `js/`, `fonts/` and `icons/`. |
+| `public/` | What browsers load: `index.html`, `css/style.css` (the Legacy theme), `css/cinema.css` and `css/modern.css` (each on top of it), and `css/lava.css` (on top of Modern), `js/`, `fonts/` and `icons/`. |
 | `public/js/core.js` | The page's shared basics: helpers, names, profile pictures, and drawing lists. |
-| `public/js/profile.js` | Joining, logging out, your colour and emoji, and the theme. |
+| `public/js/profile.js` | Joining, logging out, your colour and emoji, and the theme menu. |
+| `public/js/theme.js`, `public/js/lava.js` | The saved theme, applied before the page draws; and the Lava lamp theme's colour and moving lava. |
 | `public/js/player.js` | Playing in sync, the controls, skip votes, full screen, reactions and the lock screen. |
 | `public/js/chat.js`, `public/js/lists.js` | Chat, emoji, GIFs and sounds; adding songs, the search pop-up, the queue, Activity and history. |
 | `public/js/early.js` | Asks what's playing while the rest of the page loads. |
@@ -170,13 +170,5 @@ The DJ:
 | `Dockerfile`, `docker-entrypoint.sh` | The Docker image, running as the `node` user with its settings in `data/`. |
 | `tests/` | The tests, with stand-ins for yt-dlp, ffmpeg and ffprobe in `tests/fakes/` and a headless browser in `tests/browser.js`. |
 
-How the code fits together, and the rules for changing it, are in [CLAUDE.md](../CLAUDE.md).
-
-**Tests**: run `node --test` (on a PC with 6 or more CPU threads, `node --test --test-concurrency=4`, or tests may
-time out). They use throwaway copies of Couchwave and stand-ins for the tools, so they need no internet and never touch
-your real one. The page is tested in a headless Chrome, Edge or Brave (found by itself, or set `COUCHWAVE_BROWSER`); without
-one, those tests are skipped. Every push runs the tests on Linux and Windows; changes to the installers or the Docker
-files also try those (`.github/workflows/`).
-
-**Releasing**: set `VERSION` near the top of `server.js`, then publish a GitHub release. The workflows run the tests,
-attach `couchwave-<tag>.zip`, try the installers and publish the Docker image.
+How the code fits together, the rules for changing it, and how to run the tests are in [CLAUDE.md](../CLAUDE.md). How to
+release is in [release.md](../.claude/commands/release.md).

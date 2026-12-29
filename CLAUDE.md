@@ -48,7 +48,8 @@ in [docs/FEATURES.md](docs/FEATURES.md#for-developers); how people install and r
   (`tests/fakes/`), so it needs no internet and never touches a real install. Add or adjust tests with every
   change, and run the whole suite before saying it works.
 - The page is tested in a real headless Chrome, Edge or Brave (`tests/page-browser.test.js`, driven by `tests/browser.js`
-  over DevTools, no npm packages). Changes to the page get a test there too. It blocks every site but Couchwave.
+  over DevTools, no npm packages), found by itself or set with `COUCHWAVE_BROWSER`; without one, those tests are skipped.
+  Changes to the page get a test there too. It blocks every site but Couchwave.
 - Suites use `concurrency: AT_ONCE` from `tests/helpers.js`, not `true`: on a PC with many cores, `true` starts
   so many servers at once that tests time out.
 - One test per behaviour: extend the test that covers a feature rather than adding a near-copy. Commands for
