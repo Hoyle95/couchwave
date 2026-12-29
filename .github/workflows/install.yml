@@ -20,7 +20,7 @@ jobs:
     if: github.repository == 'Hoyle95/couchwave'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: A new release - wait for its zip (the Release zip workflow attaches it once its tests pass)
         if: github.event_name == 'release'
@@ -65,7 +65,7 @@ jobs:
     if: github.repository == 'Hoyle95/couchwave'
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: A new release - wait for its zip (the Release zip workflow attaches it once its tests pass)
         if: github.event_name == 'release'
